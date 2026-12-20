@@ -343,7 +343,7 @@ sudo bash scripts/debloat-apps.sh             # pm disable-user --user 0 (되돌
 ```
 
 Google 포토, GMS, GSF, Magisk 매니저, SystemUI, 런처, Settings, WebView, MediaProvider는 건드리지 않으며,
-실행 후 "must stay enabled"로 확인합니다. Play 스토어는 로그인·백업 ON 확인 후에 `--with-play-store`로 끄세요.
+실행 후 "must stay enabled"로 확인합니다. Play 스토어는 로그인·백업 ON 확인 후에 `--with-play-store`(또는 `sudo waydroid shell -- pm disable-user --user 0 com.android.vending`)로 끄면 상시 대기 메모리를 줄일 수 있습니다.
 `--restore`로 되돌릴 수 있습니다.
 
 ---
@@ -376,26 +376,27 @@ sudo mkdir -p /root/.local/share/waydroid/data/media/0/DCIM/gshare
 sudo chown 1000:1023 /root/.local/share/waydroid/data/media/0/DCIM/gshare || true
 sudo chmod 755 /root/.local/share/waydroid/data/media/0/DCIM/gshare
 
+# 선택: 설정 파일 (없어도 기본값으로 동작)
+sudo install -m644 config/gshare-sync.conf.example /etc/gshare-sync.conf
+
 sudo install -m644 systemd/gshare-sync.service systemd/gshare-sync.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 # 지금은 켜지 말 것!
 ```
 
-기본값:
+`/etc/gshare-sync.conf` (JSON, 선택 — 파일이 없거나 잘못된 값은 기본값으로 폴백; 뷰어 Sync 탭에서도 편집):
 
-| 환경변수 | 기본값 | 의미 |
+| 키 | 기본값 | 의미 |
 |---|---|---|
-| `GSHARE_SRC_ROOT` | `/mnt/nas-gshare` | NAS 사진 트리(NFS ro 마운트 지점) |
-| `GSHARE_DST_DIR` | `/root/.local/share/waydroid/data/media/0/DCIM/gshare` | Android `DCIM/gshare`에 대응하는 호스트 경로 |
-| `GSHARE_STATE` | `/var/lib/gshare-sync/state.json` | 마운트 상태 파일 |
-| `GSHARE_ADB_SERIAL` | `192.168.240.112:5555` | Waydroid adb 주소 |
-| `GSHARE_WINDOW_DAYS` | `3` | 최근 N일 내 수정된 파일만 |
-| `GSHARE_DIR_MTIME_DAYS` | `4` | 디렉터리 mtime이 N일보다 오래되면 하위 스캔 건너뜀 |
-| `GSHARE_MAX_DEPTH` | `6` | 루트 아래 디렉터리 깊이 제한 |
-| `GSHARE_EXCLUDE_TOP` | `@eaDir` | 건너뛸 최상위 폴더(쉼표 구분) |
+| `interval_min` | `5` | 타이머 주기(분). 뷰어가 `gshare-sync.timer` override로 반영 (`5/15/30/60`) |
+| `max_age_days` | `3` | 최근 N일 내 수정된 파일만 (1~90). 디렉터리 mtime은 N+1일 기준으로 가지치기 |
+| `include_video` | `true` | 동영상 확장자 포함 여부 |
+| `exclude_exts` | `[]` | 제외할 확장자 목록 (예: `[".mp4", ".mov"]`) |
+| `src_root` | `/mnt/nas-gshare` | NAS 사진 트리(NFS ro 마운트 지점, 마운트된 절대 경로) |
+| `max_depth` | `6` | 루트 아래 디렉터리 깊이 제한 (1~12) |
 
-바꾸고 싶으면 `/etc/default/gshare-sync`에 `KEY=value`로 적으면 유닛(`EnvironmentFile=-/etc/default/gshare-sync`)이 읽습니다.
-드라이런: `sudo GSHARE_SRC_ROOT=/mnt/nas-gshare python3 /usr/local/bin/gshare-sync.py --dry-run`
+고정 경로: `DCIM/gshare` 호스트 경로 `/root/.local/share/waydroid/data/media/0/DCIM/gshare`, 상태 파일 `/var/lib/gshare-sync/state.json`, adb `192.168.240.112:5555` (`GSHARE_SYNC_CONF` 환경변수로 설정 파일 경로만 변경 가능).
+드라이런: `sudo python3 /usr/local/bin/gshare-sync.py --dry-run`
 
 > **주의**: 백업 ON 전에 타이머를 켜면 `DCIM/gshare`에 파일이 먼저 잡혀 초기 backlog(`content_hash=NULL`)가 생길 수 있습니다.
 > 15장의 순서대로 로그인 → 백업 ON 확인 후에 켜세요.
@@ -432,6 +433,9 @@ curl -sS http://127.0.0.1:8088/api/status | head -c 400
   뷰어 페이지/`/mjpeg`/RPC 입력이 오면 `keyevent 224`로 깨웁니다. 상태 조회(`/api/status`, `/api/ping`, `/api/rpc/screenshot` 등)는 깨우지 않습니다.
 - 브라우저에서 `http://<LAN_IP>:8088/`을 엽니다. Tailscale을 쓴다면 `tailscale serve --bg --https=8446 http://127.0.0.1:8088` 후
   유닛의 `HTTPS_URL`을 `https://<TAILSCALE_HOST>/`로 넣으면 페이지 안내에 표시됩니다.
+- **Sync 탭(기본)**: 기본 주소로 열면 Sync 탭이 열립니다. gshare-sync 타이머 상태/다음 실행/최근 실행/journal 마지막 40줄·마운트 목록, Google 포토 프로세스·`gphotos0.db`/WAL 크기·온도·loadavg·RAM·컨테이너 `eth0`, `/etc/gshare-sync.conf` 편집, 타이머 ON/OFF·지금 실행·포토 재기동을 모바일 카드 UI로 제공합니다. 조회·제어 모두 화면을 깨우지 않습니다(`mWakefulness`는 `dumpsys power`로만 읽음).
+- **화면 탭**: 화면은 `화면` 탭을 누르거나 `?view=screen`(`?tab=screen`·`#screen`도 인식)으로 엽니다. 서버의 `GET /`는 `?view=screen`·`?tab=screen`일 때만 자동 깨우기(`POWER.note_activity`)를 호출하고, 기본 `GET /`는 깨우지 않습니다.
+- API: `GET /api/sync/status`, `GET /api/sync/photos`, `POST /api/sync/config`, `POST /api/sync/toggle` (`{"enabled": true|false}`), `POST /api/sync/run`, `POST /api/sync/photos/restart`.
 - 텍스트 입력: 영문·숫자는 `VIDEO_STREAM=0`에서도 `adb shell input text` 폴백으로 전송됩니다. 한글은 scrcpy 제어 채널(클립보드+PASTE)이 있어야 하므로 `VIDEO_STREAM=0`에서는 전송되지 않습니다.
 
 ---
@@ -457,6 +461,10 @@ sudo journalctl -u gshare-sync.service -n 30 --no-pager
    문구와 계정 용량 변화 없음을 확인합니다.
    - 실측: 스캔 브로드캐스트 후 업로드 완료까지 약 13초, NAS 추가 → 완료까지는 타이머 주기(5분) 포함 약 2분 20초.
    - 화면이 꺼진(Asleep) 상태에서도 동일하게 업로드됩니다.
+6. Play 스토어 비활성화(선택): 백업이 정상 동작하는 것을 확인한 뒤
+   `sudo waydroid shell -- pm disable-user --user 0 com.android.vending`(또는 `scripts/debloat-apps.sh --with-play-store`).
+7. WAL 정리 팁: 뷰어 Sync 탭의 `WAL` 값이 크게 쌓이면(예: 수백 MB~GB) **포토 재기동**을 누르세요.
+   Google 포토를 강제 종료·재실행해 `gphotos0.db-wal`을 정리합니다(실측 1.8 GB → 17 KB, 백업 설정·스푸핑 유지).
 
 ---
 
@@ -470,6 +478,8 @@ sudo waydroid status
 sudo adb -s 192.168.240.112:5555 shell getprop sys.boot_completed   # 1
 findmnt /mnt/nas-gshare
 curl -sS http://127.0.0.1:8088/api/status
+curl -sS http://127.0.0.1:8088/api/sync/status | head -c 500   # Sync 탭 조회(화면 안 깨움)
+curl -sS http://127.0.0.1:8088/api/sync/photos | head -c 500
 ```
 
 롤백:

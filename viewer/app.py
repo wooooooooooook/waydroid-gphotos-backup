@@ -6,7 +6,7 @@ raw H.264 access units -> WebSocket -> browser WebCodecs VideoDecoder -> canvas.
 Input goes back over the scrcpy control socket (touch / key / text / clipboard),
 so taps, drags and long presses are real touch injections (no `input` round trip).
 
-Binds only to BIND_ADDRS (default 127.0.0.1 + tailscale IP).
+Binds only to BIND_ADDRS (default 127.0.0.1).
 
 HTTP:
   GET  /                    UI (index.html)
@@ -20,6 +20,14 @@ HTTP:
   GET  /api/reset           force a fresh keyframe
   GET  /frame.png           one PNG snapshot (adb screencap, on demand)
   GET  /mjpeg?w=540         legacy MJPEG fallback (screencap pump, Pillow)
+
+Sync tab API (gshare-sync + Google Photos; NEVER wakes the device):
+  GET  /api/sync/status     timer/service state, next run, journal, mounts, config
+  GET  /api/sync/photos     Photos process/db/WAL, mWakefulness, temp, load, RAM, eth0
+  POST /api/sync/config     save /etc/gshare-sync.conf (+ timer interval override)
+  POST /api/sync/toggle     {"enabled": true|false} gshare-sync.timer enable/disable
+  POST /api/sync/run        start gshare-sync.service once now
+  POST /api/sync/photos/restart  force-stop Google Photos, relaunch HomeActivity
 
 Screen power (Waydroid): opening / or connecting /mjpeg or sending viewer input
 (/ws or RPC tap/swipe/key/text/app) wakes an Asleep screen with keyevent 224.
@@ -1474,6 +1482,494 @@ class LegacyCapture:
 LEGACY = LegacyCapture()
 
 
+# ---------------------------------------------------------------- gshare-sync / Google Photos (Sync tab)
+# Everything in this section is read-only status or explicit user actions exposed
+# through /api/sync/*. Nothing here calls POWER.wake()/note_activity() or sends a
+# keyevent - querying the Sync tab must never wake the Waydroid screen.
+SYNC_CONF = os.environ.get("GSHARE_SYNC_CONF", "/etc/gshare-sync.conf")
+SYNC_STATE = os.environ.get("GSHARE_SYNC_STATE", "/var/lib/gshare-sync/state.json")
+SYNC_DST_DIR = os.environ.get("GSHARE_SYNC_DST", "/root/.local/share/waydroid/data/media/0/DCIM/gshare")
+SYNC_TIMER = "gshare-sync.timer"
+SYNC_SERVICE = "gshare-sync.service"
+SYNC_OVERRIDE_DIR = "/etc/systemd/system/gshare-sync.timer.d"
+SYNC_OVERRIDE = os.path.join(SYNC_OVERRIDE_DIR, "override.conf")
+SYNC_DEFAULTS = {"interval_min": 5, "max_age_days": 3, "include_video": True,
+                 "exclude_exts": [], "src_root": "/mnt/nas-gshare", "max_depth": 6}
+SYNC_INTERVALS = (5, 15, 30, 60)
+SYNC_VIDEO_EXTS = (".mp4", ".mov", ".mkv", ".webm", ".3gp", ".m4v")
+PHOTOS_PKG = "com.google.android.apps.photos"
+PHOTOS_ACTIVITY = "com.google.android.apps.photos/.home.HomeActivity"
+PHOTOS_DB_DIR = "/root/.local/share/waydroid/data/data/com.google.android.apps.photos/databases"
+PAGE_KB = (os.sysconf("SC_PAGE_SIZE") // 1024) if hasattr(os, "sysconf") else 4
+CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+
+
+def _run(cmd, timeout=30):
+    """Run a fixed argv (shell=False) and return (rc, stdout, stderr)."""
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=ENV)
+        return p.returncode, p.stdout or "", p.stderr or ""
+    except subprocess.TimeoutExpired:
+        return 124, "", "timeout"
+    except OSError as e:
+        return 127, "", str(e)
+
+
+def _read_text(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+def _atomic_write(path, text, mode=0o644):
+    d = os.path.dirname(path)
+    tmp = os.path.join(d, ".%s.tmp.%d.%d" % (os.path.basename(path), os.getpid(), threading.get_ident()))
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def _sync_ordered(cfg):
+    return {k: cfg.get(k, SYNC_DEFAULTS[k]) for k in
+            ("interval_min", "max_age_days", "include_video", "exclude_exts", "src_root", "max_depth")}
+
+
+def _sync_validate_config(cur, body):
+    """Validate/merge a Sync config patch over cur. Returns (cfg, errors)."""
+    cfg = _sync_ordered(dict(SYNC_DEFAULTS, **cur)) if cur else dict(SYNC_DEFAULTS)
+    errors = []
+    if not isinstance(body, dict):
+        return cfg, ["JSON object required"]
+    unknown = sorted(k for k in body if k not in SYNC_DEFAULTS)
+    if unknown:
+        errors.append("알 수 없는 항목: " + ", ".join(str(x)[:24] for x in unknown[:8]))
+    if "interval_min" in body:
+        v = body["interval_min"]
+        if isinstance(v, bool) or not isinstance(v, int) or v not in SYNC_INTERVALS:
+            errors.append("interval_min은 %s 중 하나여야 합니다" % "/".join(str(x) for x in SYNC_INTERVALS))
+        else:
+            cfg["interval_min"] = v
+    if "max_age_days" in body:
+        v = body["max_age_days"]
+        if isinstance(v, bool) or not isinstance(v, int) or not (1 <= v <= 90):
+            errors.append("max_age_days는 1~90 정수여야 합니다")
+        else:
+            cfg["max_age_days"] = v
+    if "include_video" in body:
+        v = body["include_video"]
+        if not isinstance(v, bool):
+            errors.append("include_video는 true/false여야 합니다")
+        else:
+            cfg["include_video"] = v
+    if "max_depth" in body:
+        v = body["max_depth"]
+        if isinstance(v, bool) or not isinstance(v, int) or not (1 <= v <= 12):
+            errors.append("max_depth는 1~12 정수여야 합니다")
+        else:
+            cfg["max_depth"] = v
+    if "exclude_exts" in body:
+        v = body["exclude_exts"]
+        if isinstance(v, str):
+            v = [x for x in re.split(r"[,\s]+", v) if x]
+        if not isinstance(v, list) or len(v) > 32:
+            errors.append("exclude_exts는 확장자 목록(최대 32개)이어야 합니다")
+        else:
+            exts = []
+            for e in v:
+                s = str(e).strip().lower()
+                if not s:
+                    continue
+                if not s.startswith("."):
+                    s = "." + s
+                if not re.fullmatch(r"\.[a-z0-9]{1,8}", s):
+                    errors.append("확장자 형식 오류: %r (예: .mp4)" % (e,))
+                    continue
+                if s not in exts:
+                    exts.append(s)
+            cfg["exclude_exts"] = exts
+    if "src_root" in body:
+        v = body["src_root"]
+        if not isinstance(v, str) or not v.strip():
+            errors.append("src_root는 비어 있지 않은 경로여야 합니다")
+        else:
+            p = v.strip()
+            if len(p) > 255 or any(ord(ch) < 32 for ch in p):
+                errors.append("src_root에 허용되지 않는 문자가 있습니다")
+            elif not p.startswith("/"):
+                errors.append("src_root는 절대 경로여야 합니다")
+            elif os.path.normpath(p) == "/" or ".." in p.split("/"):
+                errors.append("src_root 경로가 올바르지 않습니다")
+            else:
+                norm = os.path.normpath(p)
+                if not os.path.isdir(norm):
+                    errors.append("src_root 경로가 없거나 디렉터리가 아닙니다: %s" % norm)
+                elif not os.path.ismount(norm):
+                    errors.append("src_root는 마운트된 디렉터리여야 합니다: %s" % norm)
+                else:
+                    try:
+                        os.listdir(norm)
+                        cfg["src_root"] = norm
+                    except OSError as e:
+                        errors.append("src_root를 읽을 수 없습니다: %s" % e)
+    return cfg, errors
+
+
+def sync_conf_read():
+    """Effective config: /etc/gshare-sync.conf over built-in defaults (invalid -> default)."""
+    cfg = _sync_ordered(dict(SYNC_DEFAULTS))
+    try:
+        with open(SYNC_CONF, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except FileNotFoundError:
+        return cfg, None
+    except (OSError, ValueError) as e:
+        return cfg, "config unreadable: %s" % e
+    if not isinstance(raw, dict):
+        return cfg, "config is not a JSON object"
+    cleaned, errors = _sync_validate_config(cfg, {k: v for k, v in raw.items() if k in SYNC_DEFAULTS})
+    return _sync_ordered(cleaned), ("; ".join(errors) if errors else None)
+
+
+def _sync_write_override(interval_min):
+    """Sync the timer drop-in with interval_min. Returns True when the file changed."""
+    desired = None
+    if interval_min != SYNC_DEFAULTS["interval_min"]:
+        desired = "# managed by waydroid-viewer /api/sync/config\n[Timer]\nOnUnitActiveSec=\nOnUnitActiveSec=%dmin\n" % interval_min
+    try:
+        with open(SYNC_OVERRIDE, "r", encoding="utf-8") as fh:
+            current = fh.read()
+    except OSError:
+        current = None
+    if desired is None:
+        if current is None:
+            return False
+        os.unlink(SYNC_OVERRIDE)
+        try:
+            os.rmdir(SYNC_OVERRIDE_DIR)
+        except OSError:
+            pass
+        return True
+    if current == desired:
+        return False
+    os.makedirs(SYNC_OVERRIDE_DIR, exist_ok=True)
+    _atomic_write(SYNC_OVERRIDE, desired, 0o644)
+    return True
+
+
+def _sync_timer_info():
+    info = {"enabled": False, "active": False, "state": "", "sub_state": "", "unit_file_state": "",
+            "next_epoch": None, "next_in_s": None, "last_trigger_epoch": None,
+            "override_path": SYNC_OVERRIDE, "override_present": os.path.exists(SYNC_OVERRIDE)}
+    rc, out, err = _run(["systemctl", "show", SYNC_TIMER,
+                         "-p", "UnitFileState", "-p", "ActiveState", "-p", "SubState"], timeout=15)
+    props = {}
+    for line in out.splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            props[k.strip()] = v.strip()
+    info["unit_file_state"] = props.get("UnitFileState", "")
+    info["enabled"] = props.get("UnitFileState", "") in ("enabled", "enabled-runtime", "static", "indirect", "generated")
+    info["state"] = props.get("ActiveState", "")
+    info["sub_state"] = props.get("SubState", "")
+    info["active"] = info["state"] == "active"
+    rc, out, err = _run(["systemctl", "list-timers", "--all", "--no-pager", "--output=json", SYNC_TIMER], timeout=15)
+    try:
+        arr = json.loads(out or "[]")
+        if isinstance(arr, list) and arr:
+            t = arr[0]
+            for key, dst in (("next", "next_epoch"), ("last", "last_trigger_epoch")):
+                v = t.get(key)
+                if isinstance(v, (int, float)) and v > 0:
+                    info[dst] = round(v / 1e6, 1)       # microseconds since epoch -> seconds
+    except Exception:
+        pass
+    if info["next_epoch"]:
+        info["next_in_s"] = round(info["next_epoch"] - time.time(), 1)
+    return info
+
+
+def _sync_service_info():
+    info = {"active": False, "state": "", "sub_state": "", "result": "", "exit_status": None,
+            "started_epoch": None, "finished_epoch": None}
+    rc, out, err = _run(["systemctl", "show", "--timestamp=unix", SYNC_SERVICE,
+                         "-p", "ActiveState", "-p", "SubState", "-p", "Result", "-p", "ExecMainStatus",
+                         "-p", "ExecMainStartTimestamp", "-p", "ExecMainExitTimestamp"], timeout=15)
+    props = {}
+    for line in out.splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            props[k.strip()] = v.strip()
+
+    def ts(v):
+        v = (v or "").strip()
+        if v.startswith("@"):
+            try:
+                return float(v[1:])
+            except ValueError:
+                return None
+        return None
+
+    info["state"] = props.get("ActiveState", "")
+    info["sub_state"] = props.get("SubState", "")
+    info["active"] = info["state"] in ("active", "activating")
+    info["result"] = props.get("Result", "")
+    try:
+        info["exit_status"] = int(props.get("ExecMainStatus"))
+    except (TypeError, ValueError):
+        info["exit_status"] = None
+    info["started_epoch"] = ts(props.get("ExecMainStartTimestamp"))
+    info["finished_epoch"] = ts(props.get("ExecMainExitTimestamp"))
+    return info
+
+
+def _sync_journal(n=40):
+    rc, out, err = _run(["journalctl", "-u", SYNC_SERVICE, "-n", str(int(n)), "--no-pager", "-o", "short-iso"], timeout=20)
+    if rc != 0 and not out:
+        return {"ok": False, "error": (err or "journalctl rc=%s" % rc).strip()[:200], "lines": []}
+    return {"ok": True, "lines": out.splitlines()[-int(n):]}
+
+
+def _gshare_mount_info():
+    state = {}
+    try:
+        with open(SYNC_STATE, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, dict):
+            state = data
+    except (OSError, ValueError):
+        pass
+    mounted = set()
+    for line in _read_text("/proc/mounts").splitlines():
+        parts = line.split()
+        if len(parts) > 1:
+            mounted.add(parts[1].replace("\\040", " "))
+    files = []
+    total = 0
+    for name, src in state.items():
+        if not isinstance(name, str) or not isinstance(src, str):
+            continue
+        dst = os.path.join(SYNC_DST_DIR, name)
+        item = {"name": name, "src": src, "mounted": dst in mounted, "size": 0, "mtime": 0}
+        try:
+            st = os.stat(src)
+            item["size"], item["mtime"] = st.st_size, st.st_mtime
+        except OSError:
+            try:
+                st = os.stat(dst)
+                item["size"], item["mtime"] = st.st_size, st.st_mtime
+            except OSError:
+                pass
+        total += item["size"]
+        files.append(item)
+    files.sort(key=lambda x: x["mtime"], reverse=True)
+    return {"count": len(state), "mounted_count": sum(1 for f in files if f["mounted"]),
+            "total_bytes": total, "files_total": len(files), "files": files[:30],
+            "state_path": SYNC_STATE, "dst_dir": SYNC_DST_DIR}
+
+
+def sync_status():
+    cfg, cfg_err = sync_conf_read()
+    return {"ok": True, "time": time.time(), "config": cfg, "defaults": dict(SYNC_DEFAULTS),
+            "config_path": SYNC_CONF, "config_error": cfg_err,
+            "intervals": list(SYNC_INTERVALS), "video_exts": list(SYNC_VIDEO_EXTS),
+            "timer": _sync_timer_info(), "service": _sync_service_info(),
+            "journal": _sync_journal(40), "mount": _gshare_mount_info(),
+            "src_root_mounted": bool(cfg.get("src_root") and os.path.ismount(cfg["src_root"]))}
+
+
+def _fmt_etime(sec):
+    sec = int(max(0, sec))
+    d, sec = divmod(sec, 86400)
+    h, sec = divmod(sec, 3600)
+    m, s = divmod(sec, 60)
+    if d:
+        return "%dd %02d:%02d:%02d" % (d, h, m, s)
+    return "%02d:%02d:%02d" % (h, m, s)
+
+
+def _photos_procs():
+    """Google Photos processes (host /proc view). CPU% is average since process start."""
+    try:
+        up = float(_read_text("/proc/uptime").split()[0])
+    except Exception:
+        up = 0.0
+    procs = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as fh:
+                argv = [c.decode("utf-8", "replace") for c in fh.read().split(b"\x00") if c]
+        except OSError:
+            continue
+        if not argv:
+            continue
+        if argv[0] != PHOTOS_PKG and not argv[0].startswith(PHOTOS_PKG + ":"):
+            continue
+        try:
+            stat = _read_text("/proc/%s/stat" % pid).rsplit(")", 1)[1].split()
+            utime, stime, start, rss_pages = int(stat[11]), int(stat[12]), int(stat[19]), int(stat[21])
+        except Exception:
+            continue
+        cpu_s = (utime + stime) / float(CLK_TCK)
+        elapsed = max(0.0, up - start / float(CLK_TCK)) or 1.0
+        procs.append({"pid": int(pid), "name": argv[0], "main": argv[0] == PHOTOS_PKG,
+                      "state": stat[0] if stat else "",
+                      "cpu_pct": round(100.0 * cpu_s / elapsed, 1), "cpu_seconds": round(cpu_s, 1),
+                      "rss_kb": rss_pages * PAGE_KB, "rss_mb": round(rss_pages * PAGE_KB / 1024.0, 1),
+                      "elapsed_s": round(elapsed, 1), "etime": _fmt_etime(elapsed)})
+    procs.sort(key=lambda p: (not p["main"], -p["rss_kb"]))
+    main = next((p for p in procs if p["main"]), None)
+    return procs, main
+
+
+def _photos_db_status():
+    out = {}
+    for key, suffix in (("db", ""), ("wal", "-wal"), ("shm", "-shm")):
+        p = os.path.join(PHOTOS_DB_DIR, "gphotos0.db" + suffix)
+        try:
+            st = os.stat(p)
+            out[key] = {"path": p, "exists": True, "size": st.st_size, "mtime": st.st_mtime}
+        except OSError:
+            out[key] = {"path": p, "exists": False, "size": 0, "mtime": None}
+    return out
+
+
+def _wakefulness_now():
+    """Read mWakefulness with dumpsys only (never sends a wake keyevent)."""
+    rc, out, err = adb_shell("dumpsys power 2>/dev/null | grep -m1 mWakefulness=", timeout=10)
+    m = re.search(r"mWakefulness=(\w+)", out or "")
+    return (m.group(1) if m else "")
+
+
+def _cpu_temp():
+    rc, out, err = _run(["vcgencmd", "measure_temp"], timeout=5)
+    m = re.search(r"temp=([0-9.]+)", out or "")
+    if m:
+        return float(m.group(1)), "vcgencmd"
+    t = _read_text("/sys/class/thermal/thermal_zone0/temp").strip()
+    if t.isdigit():
+        return round(int(t) / 1000.0, 1), "thermal_zone0"
+    return None, ""
+
+
+def _free_m():
+    rc, out, err = _run(["free", "-m"], timeout=5)
+    res = {}
+    for line in out.splitlines():
+        p = line.split()
+        if not p or p[0] not in ("Mem:", "Swap:"):
+            continue
+        vals = [int(x) for x in p[1:] if x.lstrip("-").isdigit()]
+        if p[0] == "Mem:":
+            if len(vals) >= 6:
+                res["mem"] = {"total": vals[0], "used": vals[1], "free": vals[2],
+                              "shared": vals[3], "buff_cache": vals[4], "available": vals[5]}
+            elif len(vals) >= 3:
+                res["mem"] = {"total": vals[0], "used": vals[1], "free": vals[2]}
+        elif len(vals) >= 3:
+            res["swap"] = {"total": vals[0], "used": vals[1], "free": vals[2]}
+    return res
+
+
+def _netdev_of_pid(pid):
+    for line in _read_text("/proc/%s/net/dev" % pid).splitlines():
+        if ":" not in line:
+            continue
+        name, rest = line.split(":", 1)
+        if name.strip() != "eth0":
+            continue
+        f = rest.split()
+        if len(f) < 16:
+            return None
+        try:
+            return {"iface": "eth0", "pid": int(pid), "rx_bytes": int(f[0]), "rx_packets": int(f[1]),
+                    "rx_drop": int(f[3]), "tx_bytes": int(f[8]), "tx_packets": int(f[9]), "tx_drop": int(f[11])}
+        except ValueError:
+            return None
+    return None
+
+
+def _container_eth0(prefer_pids):
+    """eth0 counters inside the Waydroid container netns (/proc/<pid>/net/dev)."""
+    for pid in prefer_pids:
+        d = _netdev_of_pid(pid)
+        if d:
+            d["source"] = "pid:%d" % d["pid"]
+            return d
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as fh:
+                a0 = fh.read().split(b"\x00")[0].decode("utf-8", "replace")
+        except OSError:
+            continue
+        if a0.startswith(("/system/bin/", "/vendor/bin/", "com.", "android.")):
+            d = _netdev_of_pid(pid)
+            if d:
+                d["source"] = "android:" + a0[:60]
+                return d
+    return None
+
+
+def _loadavg():
+    try:
+        return [float(x) for x in _read_text("/proc/loadavg").split()[:3]]
+    except Exception:
+        return []
+
+
+def sync_photos_status():
+    procs, main = _photos_procs()
+    prefer = [(main or {}).get("pid")] + [p["pid"] for p in procs]
+    prefer = [p for p in prefer if p]
+    return {"ok": True, "time": time.time(), "processes": procs, "main": main,
+            "db": _photos_db_status(), "wakefulness": _wakefulness_now() or None,
+            "temp_c": _cpu_temp()[0], "loadavg": _loadavg(), "memory": _free_m(),
+            "net": _container_eth0(prefer), "photos_pkg": PHOTOS_PKG,
+            "photos_activity": PHOTOS_ACTIVITY}
+
+
+def _sync_photos_restart():
+    """Force-stop Google Photos, then relaunch HomeActivity (FGP spoof applies automatically)."""
+    t0 = time.time()
+    before = sync_photos_status()
+    rc1, out1, err1 = adb_shell("am force-stop " + PHOTOS_PKG, timeout=20)
+    t1 = time.time()
+    while time.time() - t1 < 4.0:
+        procs, main = _photos_procs()
+        if not main:
+            break
+        time.sleep(0.25)
+    time.sleep(0.4)
+    rc2, out2, err2 = adb_shell("am start -n " + PHOTOS_ACTIVITY, timeout=25)
+    t2 = time.time()
+    main = None
+    while time.time() - t2 < 6.0:
+        procs, main = _photos_procs()
+        if main:
+            break
+        time.sleep(0.5)
+    after = sync_photos_status()
+    ok = rc2 == 0 and bool(main)
+    log("photos restart: force-stop rc=%s, start rc=%s, new pid=%s (%.1fs)" %
+        (rc1, rc2, main["pid"] if main else None, time.time() - t0))
+    return {"ok": ok, "elapsed_s": round(time.time() - t0, 1),
+            "force_stop_rc": rc1, "force_stop_output": (out1 + err1).strip()[:200],
+            "start_rc": rc2, "start_output": (out2 + err2).strip()[:300],
+            "before": {"pid": before["main"]["pid"] if before["main"] else None,
+                       "db": before["db"], "wakefulness": before["wakefulness"]},
+            "after": {"pid": after["main"]["pid"] if after["main"] else None,
+                      "db": after["db"], "wakefulness": after["wakefulness"],
+                      "processes": after["processes"]}}
+
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -1531,6 +2027,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(raw.decode("utf-8"))
                 if isinstance(body, dict):
                     q.update({k: str(v) for k, v in body.items()})
+                    q["_body"] = body
             except Exception:
                 q["_raw"] = raw.decode("utf-8", "replace")
         return u.path, q
@@ -1540,7 +2037,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/ws":
             return self.websocket()
         if path in ("/", "/index.html"):
-            POWER.note_activity("page", wake=True)
+            # Default view is Sync: status only, never wake the device.
+            # Only explicit ?view=screen / ?tab=screen wakes on initial GET /.
+            if str(q.get("view") or q.get("tab") or "").lower() == "screen":
+                POWER.note_activity("page", wake=True)
             try:
                 html = render_index()
             except OSError:
@@ -1794,9 +2294,74 @@ class Handler(BaseHTTPRequestHandler):
             LEGACY.unsubscribe(level)
             POWER.note_activity("stream_end", wake=False)   # start the idle countdown at disconnect
 
+    # ---- sync tab api (status/config/actions; never wakes the device)
+    def sync_api(self, name, q):
+        if self.command == "GET":
+            if name == "sync/status":
+                return self._send(200, json.dumps(sync_status(), ensure_ascii=False))
+            if name == "sync/photos":
+                return self._send(200, json.dumps(sync_photos_status(), ensure_ascii=False))
+        elif self.command == "POST":
+            if name == "sync/config":
+                body = q.get("_body")
+                if not isinstance(body, dict):
+                    return self._send(400, json.dumps({"ok": False, "error": "JSON object body required"}))
+                cur, _ = sync_conf_read()
+                new, errors = _sync_validate_config(cur, body)
+                if errors:
+                    return self._send(400, json.dumps({"ok": False, "errors": errors,
+                                                       "error": "; ".join(errors[:3]), "config": cur}, ensure_ascii=False))
+                new = _sync_ordered(new)
+                old_interval = cur.get("interval_min")
+                _atomic_write(SYNC_CONF, json.dumps(new, ensure_ascii=False, indent=2) + "\n", 0o644)
+                timer_changed = _sync_write_override(new["interval_min"])
+                reload_rc = restart_rc = None
+                if timer_changed:
+                    reload_rc, ro, re_ = _run(["systemctl", "daemon-reload"], timeout=20)
+                    restart_rc, so, se = _run(["systemctl", "try-restart", SYNC_TIMER], timeout=20)
+                log("sync config saved: interval %s -> %s, timer_updated=%s reload=%s try-restart=%s" %
+                    (old_interval, new["interval_min"], timer_changed, reload_rc, restart_rc))
+                return self._send(200, json.dumps({"ok": True, "saved": True, "config": new,
+                                                   "timer_updated": bool(timer_changed),
+                                                   "interval_changed": old_interval != new["interval_min"],
+                                                   "status": sync_status()}, ensure_ascii=False))
+            if name == "sync/toggle":
+                body = q.get("_body") if isinstance(q.get("_body"), dict) else {}
+                en = body.get("enabled", q.get("enabled"))
+                if isinstance(en, str):
+                    en = en.strip().lower() in ("1", "true", "yes", "on")
+                elif not isinstance(en, bool):
+                    return self._send(400, json.dumps({"ok": False, "error": "enabled must be true/false"}))
+                cmd = ["systemctl", "enable" if en else "disable", "--now", SYNC_TIMER]
+                rc, out, err = _run(cmd, timeout=25)
+                log("sync toggle: enabled=%s rc=%s" % (en, rc))
+                res = {"ok": rc == 0, "enabled": en, "rc": rc,
+                       "output": (out + err).strip()[:300], "status": sync_status()}
+                return self._send(200 if rc == 0 else 500, json.dumps(res, ensure_ascii=False))
+            if name == "sync/run":
+                t0 = time.time()
+                rc, out, err = _run(["systemctl", "start", SYNC_SERVICE], timeout=90)
+                dur = round(time.time() - t0, 1)
+                log("sync run: rc=%s %.1fs" % (rc, dur))
+                res = {"ok": rc == 0, "rc": rc, "duration_s": dur,
+                       "output": (out + err).strip()[:300], "status": sync_status()}
+                return self._send(200 if rc == 0 else 500, json.dumps(res, ensure_ascii=False))
+            if name == "sync/photos/restart":
+                res = _sync_photos_restart()
+                return self._send(200 if res.get("ok") else 502, json.dumps(res, ensure_ascii=False))
+        if name in ("sync/status", "sync/photos", "sync/config", "sync/toggle", "sync/run", "sync/photos/restart"):
+            return self._send(405, json.dumps({"ok": False, "error": "method not allowed"}))
+        return self._send(404, json.dumps({"ok": False, "error": "unknown sync api"}))
+
     # ---- json api
     def api(self, path, q):
         name = path[len("/api/"):]
+        if name.startswith("sync/"):
+            try:
+                return self.sync_api(name, q)
+            except Exception as e:
+                log("sync api error:", traceback.format_exc(limit=3)[-500:])
+                return self._send(500, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
         if name in ("tap", "swipe", "key", "text"):
             POWER.note_activity("api:" + name, wake=True)
         try:

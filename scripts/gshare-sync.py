@@ -16,41 +16,81 @@ Why an mtime scan instead of inotify?
     The NAS is mounted over NFS, where inotify events do not propagate. A short
     periodic scan of recently-modified directories is simple and recovers from
     missed events, at the cost of a small NFS lookup burst and possibly waking
-    sleeping HDDs (tune GSHARE_WINDOW_DAYS / timer interval).
+    sleeping HDDs (tune max_age_days and the timer interval).
 
-Configuration (environment variables, all optional):
-    GSHARE_SRC_ROOT      NAS photo root (default: /mnt/nas-gshare)
-    GSHARE_DST_DIR       Android DCIM/gshare path on the host
-                         (default: /root/.local/share/waydroid/data/media/0/DCIM/gshare)
-    GSHARE_STATE         state file (default: /var/lib/gshare-sync/state.json)
-    GSHARE_ADB_SERIAL    adb serial of the Waydroid container
-                         (default: 192.168.240.112:5555)
-    GSHARE_WINDOW_DAYS   include files modified within N days (default: 3)
-    GSHARE_DIR_MTIME_DAYS  skip directories not modified within N days (default: 4)
-    GSHARE_MAX_DEPTH     directory depth limit under the root (default: 6)
-    GSHARE_EXCLUDE_TOP   comma-separated top-level folder names to skip
-                         (default: @eaDir)
+Configuration (/etc/gshare-sync.conf, JSON; optional — missing file or invalid
+values fall back to the defaults below; the viewer's Sync tab edits the same
+file via GET/POST /api/sync/*):
+    interval_min      timer interval in minutes (5/15/30/60; applied by the viewer)
+    max_age_days      include files modified within N days (default: 3)
+    include_video     include video extensions (default: true)
+    exclude_exts      extensions to skip, e.g. [".mp4"] (default: [])
+    src_root          NAS photo root (default: /mnt/nas-gshare)
+    max_depth         directory depth limit under the root (default: 6)
 Run with --dry-run to only print what would change.
 """
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 
-SRC_ROOT = os.environ.get("GSHARE_SRC_ROOT", "/mnt/nas-gshare")
-EXCLUDE_TOP = {p.strip() for p in os.environ.get("GSHARE_EXCLUDE_TOP", "@eaDir").split(",") if p.strip()}
-DST_DIR = os.environ.get("GSHARE_DST_DIR",
-                         "/root/.local/share/waydroid/data/media/0/DCIM/gshare")
-STATE = os.environ.get("GSHARE_STATE", "/var/lib/gshare-sync/state.json")
-ADB_SERIAL = os.environ.get("GSHARE_ADB_SERIAL", "192.168.240.112:5555")
-WINDOW_DAYS = int(os.environ.get("GSHARE_WINDOW_DAYS", "3"))
-DIR_MTIME_DAYS = int(os.environ.get("GSHARE_DIR_MTIME_DAYS", "4"))
-MAX_DEPTH = int(os.environ.get("GSHARE_MAX_DEPTH", "6"))
-MEDIA_EXT = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".gif",
-             ".mp4", ".mov", ".mkv", ".webm", ".3gp", ".m4v"}
+# Optional overrides written by the viewer Sync tab (GET/POST /api/sync/*).
+# Missing file or invalid values fall back to the built-in defaults below.
+CONF = os.environ.get("GSHARE_SYNC_CONF", "/etc/gshare-sync.conf")
+SRC_ROOT = "/mnt/nas-gshare"
+EXCLUDE_TOP = {"@eaDir"}
+DST_DIR = "/root/.local/share/waydroid/data/media/0/DCIM/gshare"
+STATE = "/var/lib/gshare-sync/state.json"
+ADB_SERIAL = "192.168.240.112:5555"
+WINDOW_DAYS = 3
+DIR_MTIME_DAYS = 4
+MAX_DEPTH = 6
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".gif"}
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".3gp", ".m4v"}
+MEDIA_EXT = IMAGE_EXT | VIDEO_EXT
 DRY = "--dry-run" in sys.argv
+
+
+def load_conf(path=None):
+    """Read the JSON config; empty dict when absent/unreadable (backward compatible)."""
+    try:
+        with open(path or CONF, "r", encoding="utf-8") as fh:
+            conf = json.load(fh)
+        return conf if isinstance(conf, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def apply_conf(conf):
+    """Apply validated config values over the defaults; anything invalid is ignored."""
+    global SRC_ROOT, WINDOW_DAYS, DIR_MTIME_DAYS, MAX_DEPTH, MEDIA_EXT
+    SRC_ROOT, WINDOW_DAYS, DIR_MTIME_DAYS, MAX_DEPTH = "/mnt/nas-gshare", 3, 4, 6
+    if not isinstance(conf, dict):
+        conf = {}
+    v = conf.get("src_root")
+    if isinstance(v, str) and v.startswith("/") and os.path.isdir(v):
+        SRC_ROOT = v
+    v = conf.get("max_age_days")
+    if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 90:
+        WINDOW_DAYS = v
+        DIR_MTIME_DAYS = v + 1
+    v = conf.get("max_depth")
+    if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 12:
+        MAX_DEPTH = v
+    inc_video = conf.get("include_video", True)
+    exts = set(IMAGE_EXT)
+    if inc_video is not False:
+        exts |= VIDEO_EXT
+    ex = conf.get("exclude_exts")
+    if isinstance(ex, list):
+        for e in ex:
+            if isinstance(e, str) and re.fullmatch(r"\.[a-z0-9]{1,8}", e.strip().lower()):
+                exts.discard(e.strip().lower())
+    MEDIA_EXT = exts
+    # interval_min is a timer setting handled by the viewer (systemd override).
 
 
 def log(*a):
@@ -117,6 +157,7 @@ def scan_broadcast(name):
 
 
 def main():
+    apply_conf(load_conf())
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     os.makedirs(DST_DIR, exist_ok=True)
     if not os.path.ismount(SRC_ROOT):

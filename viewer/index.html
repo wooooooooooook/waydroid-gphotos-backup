@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e13">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
 <title>__VIEWER_TITLE__</title>
 <style>
   :root{
@@ -122,7 +123,57 @@
     button .lb{font-size:11.5px}
     #focus{max-width:210px}
     .meta{font-size:11.5px}
+    #syncview{max-width:760px;margin:0 auto;width:100%}
   }
+  /* ---- view tabs: 화면 | Sync ---- */
+  #tabs{display:flex;gap:4px;padding:5px 8px;background:#0d1219;border-bottom:1px solid var(--line);flex:0 0 auto}
+  #tabs button{height:34px;border-radius:9px;font-size:12.5px;font-weight:700;flex:1 1 0;
+    background:transparent;border:1px solid transparent;color:var(--dim)}
+  #tabs button.on{background:var(--panel2);border-color:var(--line);color:var(--fg);box-shadow:inset 0 -2px 0 __VIEWER_ACCENT__}
+  #tabs button:active{transform:none;background:#1a2434}
+  body.fsmode #tabs{display:none}
+  body.tab-sync #body, body.tab-sync #httpsbar{display:none}
+  body.tab-sync #fsBtn, body.tab-sync #shotBtn{display:none}
+  #syncview{display:none;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:10px 10px calc(24px + env(safe-area-inset-bottom));background:var(--bg)}
+  body.tab-sync #syncview{display:block}
+  .scard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 10px}
+  .scard h3{margin:0 0 6px;font-size:12.5px;letter-spacing:.3px;color:var(--dim);font-weight:700;
+    display:flex;align-items:center;gap:6px}
+  .scard h3 .tag{margin-left:auto;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;
+    border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+  .scard h3 .tag.ok{color:#071a0e;background:var(--ok);border-color:transparent}
+  .scard h3 .tag.off{color:#2a0c0c;background:var(--bad);border-color:transparent}
+  .srow{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(35,44,58,.65);font-size:13px}
+  .srow .k{color:var(--dim);flex:0 0 92px;font-size:12px}
+  .srow .v{flex:1 1 auto;min-width:0;text-align:right;font-variant-numeric:tabular-nums;word-break:break-word;line-height:1.35}
+  .srow .v small{color:var(--dim);font-size:11px;margin-left:4px}
+  .sbtn{width:100%;height:46px;border-radius:12px;font-size:14px;flex:1 1 0}
+  .sbtn.primary{background:#1b3a63;border-color:#2a5c9c;font-weight:700}
+  .sbtn.danger{background:#3a1a1a;border-color:#7a2c2c;color:#ffd9d9}
+  .sbtn:disabled{opacity:.5}
+  .sbtnrow{display:flex;gap:8px;margin-top:10px}
+  .sw{position:relative;flex:0 0 50px;width:50px;height:30px;min-width:0;border-radius:999px;background:#26313f;border:1px solid var(--line);padding:0}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#8b9bb4;transition:left .15s,background .15s}
+  .sw.on{background:#1d4d33;border-color:#2c7a50}
+  .sw.on::after{left:23px;background:var(--ok)}
+  .sw:active{transform:none}
+  .sfield{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(35,44,58,.65);font-size:13px}
+  .sfield:first-of-type{border-top:none}
+  .sfield label{color:var(--dim);flex:0 0 96px;font-size:12px}
+  .sfield input[type=number], .sfield input[type=text], .sfield select{flex:1 1 auto;min-width:0;height:38px;border-radius:9px;
+    border:1px solid var(--line);background:#0d1219;color:var(--fg);padding:0 10px;font-size:14px;font-family:inherit}
+  .sfield input:focus, .sfield select:focus{outline:none;border-color:var(--acc)}
+  .sfield.switchrow label{flex:1 1 auto}
+  #syncLog{background:#0b0f15;border:1px solid var(--line);border-radius:10px;padding:8px 9px;margin:0;
+    font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#b9c8dc;
+    white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto}
+  #syncFiles{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#0b0f15}
+  #syncFiles li{display:flex;gap:8px;padding:6px 9px;border-top:1px solid rgba(35,44,58,.6);font-size:12px;align-items:center}
+  #syncFiles li:first-child{border-top:none}
+  #syncFiles .fn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #syncFiles .fs{flex:0 0 auto;color:var(--dim);font-variant-numeric:tabular-nums;font-size:11px}
+  .syncmeta{font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:8px;word-break:break-word}
 </style>
 </head>
 <body>
@@ -134,6 +185,10 @@
     <button class="hbtn txt" id="shotBtn" title="원본 해상도 PNG 새 탭">PNG</button>
     <button class="hbtn" id="helpBtn" title="사용 팁">?</button>
   </header>
+  <nav id="tabs" role="tablist" aria-label="보기 전환">
+    <button id="tabSync" class="on" role="tab" aria-selected="true">Sync</button>
+    <button id="tabScreen" role="tab" aria-selected="false">화면</button>
+  </nav>
   <div id="httpsbar">
     <span id="httpsMsg"></span>
     <a id="httpsOpen" href="#">HTTPS로 열기</a>
@@ -180,6 +235,54 @@
       </div>
     </aside>
   </div>
+  <section id="syncview" aria-label="gshare Sync">
+    <div class="scard" id="syncSummary">
+      <h3>동기화 상태 <span class="tag" id="syncTimerTag">…</span></h3>
+      <div class="srow"><span class="k">타이머</span><span class="v" id="syncTimerState">—</span><button class="sw" id="syncTimerSw" aria-label="타이머 ON/OFF" title="타이머 ON/OFF"></button></div>
+      <div class="srow"><span class="k">다음 실행</span><span class="v" id="syncNext">—</span></div>
+      <div class="srow"><span class="k">최근 실행</span><span class="v" id="syncLast">—</span></div>
+      <div class="sbtnrow">
+        <button class="sbtn primary" id="syncRunBtn">지금 Sync 실행</button>
+        <button class="sbtn" id="syncRefreshBtn">새로고침</button>
+      </div>
+    </div>
+    <div class="scard" id="photoCard">
+      <h3>Google 포토 상태 <span class="tag" id="photoStateTag">…</span></h3>
+      <div class="srow"><span class="k">프로세스</span><span class="v" id="phPid">—</span></div>
+      <div class="srow"><span class="k">CPU</span><span class="v" id="phCpu">—</span></div>
+      <div class="srow"><span class="k">메모리</span><span class="v" id="phMem">—</span></div>
+      <div class="srow"><span class="k">누적 시간</span><span class="v" id="phTime">—</span></div>
+      <div class="srow"><span class="k">gphotos0.db</span><span class="v" id="phDb">—</span></div>
+      <div class="srow"><span class="k">WAL</span><span class="v" id="phWal">—</span></div>
+      <div class="srow"><span class="k">화면 상태</span><span class="v" id="phWake">—</span></div>
+      <div class="srow"><span class="k">RPi 온도</span><span class="v" id="phTemp">—</span></div>
+      <div class="srow"><span class="k">Load avg</span><span class="v" id="phLoad">—</span></div>
+      <div class="srow"><span class="k">RAM</span><span class="v" id="phMemFree">—</span></div>
+      <div class="srow"><span class="k">eth0 RX/TX</span><span class="v" id="phNet">—</span></div>
+      <div class="sbtnrow"><button class="sbtn danger" id="photoRestartBtn">포토 재기동</button></div>
+    </div>
+    <div class="scard" id="cfgCard">
+      <h3>동기화 설정</h3>
+      <div class="sfield"><label for="cfgInterval">스캔 주기</label>
+        <select id="cfgInterval"><option value="5">5분</option><option value="15">15분</option><option value="30">30분</option><option value="60">60분</option></select></div>
+      <div class="sfield"><label for="cfgAge">최근 기준 일수</label><input id="cfgAge" type="number" inputmode="numeric" min="1" max="90" step="1"></div>
+      <div class="sfield switchrow"><label for="cfgNoVideo">동영상 제외 (.mp4 등)</label><button class="sw" id="cfgNoVideo" aria-label="동영상 제외" aria-pressed="false"></button></div>
+      <div class="sfield"><label for="cfgExcl">제외 확장자</label><input id="cfgExcl" type="text" placeholder=".mp4, .mov (쉼표 구분)"></div>
+      <div class="sfield"><label for="cfgRoot">스캔 경로</label><input id="cfgRoot" type="text" placeholder="/mnt/nas-gshare"></div>
+      <div class="sfield"><label for="cfgDepth">최대 깊이</label><input id="cfgDepth" type="number" inputmode="numeric" min="1" max="12" step="1"></div>
+      <div class="sbtnrow"><button class="sbtn primary" id="cfgSaveBtn">저장</button></div>
+      <div class="syncmeta" id="cfgHint">설정 파일: /etc/gshare-sync.conf</div>
+    </div>
+    <div class="scard" id="logCard">
+      <h3>최근 동기화 로그 <span class="tag" id="syncLogTag">—</span></h3>
+      <pre id="syncLog">—</pre>
+    </div>
+    <div class="scard" id="filesCard">
+      <h3>마운트 파일 <span class="tag" id="syncFilesTag">—</span></h3>
+      <ul id="syncFiles"></ul>
+      <div class="syncmeta" id="syncRootInfo"></div>
+    </div>
+  </section>
 </div>
 
 <div id="help">
@@ -188,6 +291,7 @@
     <p>· 화면을 <b>탭</b>하면 그 지점을 누르고, <b>끌면</b> 그대로 스크롤·드래그, <b>길게 누르면</b> 롱프레스입니다. 모두 기기에 실제 터치로 들어갑니다.</p>
     <p>· 머리말의 <b>⛶ 전체화면</b>을 누르면 화면이 꽉 차고, 전체화면에서도 <b>탭·드래그·롱프레스가 그대로 동작</b>합니다. 아래 막대의 <b>⤡</b>로 빠져나옵니다(⌨ 텍스트 입력, ◀ 뒤로, ⌂ 홈, ▣ 최근 앱, ↻ 동기화).</p>
     <p>· 안드로이드 크롬은 <b>http(비보안) 주소에서 WebCodecs가 막힙니다</b>. 이때는 자동으로 <b>MSE(H.264)</b>로 재생합니다. <b>https</b>로 열면 네이티브 WebCodecs로 가장 빠릅니다: <code id="helpHttps">__HTTPS_URL__</code></p>
+    <p>· <b>Sync</b> 탭은 gshare 동기화·Google 포토 상태를 화면을 깨우지 않고 조회·설정합니다. 화면부터 열려면 <code>?view=screen</code>(또는 <b>화면</b> 탭)을 쓰세요.</p>
     <p>· 화면은 <b>MJPEG</b>(adb screencap 반복)로 전송합니다. Waydroid 이미지에는 동작하는 H.264 인코더가 없어 라이브 H.264 스트림 대신 이 모드를 씁니다.</p>
     <p>· 텍스트 입력: 영문·숫자는 <b>adb input text</b>로 전송됩니다. 한글은 scrcpy 제어 채널이 있을 때만 클립보드+PASTE로 전송됩니다(이 구성은 <code>VIDEO_STREAM=0</code>이라 영문만). 입력칸 위치에 커서를 둔 뒤 전송하세요.</p>
     <p>· <b>새로고침(↻)</b>은 화면 스트림을 다시 연결해 화면을 즉시 맞춥니다.</p>
@@ -218,6 +322,7 @@
       httpsClose=document.getElementById('httpsClose'), wrapEl=document.getElementById('wrap');
 
   var devW=720, devH=1248;
+  var curTab='screen';   /* 'screen' | 'sync' */
   var ws=null, wsReady=false, wantConnect=true, retry=0;
   var decoder=null, cfgBytes=null, cfgCodec=null, pendingKey=null, needKey=false, needKeySyncT=0;
   var latest=null, drawn=0, decoded=0, decodedMark=0, decodedFps=0;
@@ -242,6 +347,7 @@
     clearTimeout(toastT); toastT=setTimeout(function(){ toast.classList.remove('show'); },3200); }
 
   function fit(){
+    if(document.body.classList.contains('tab-sync')) return;
     var r=stage.getBoundingClientRect();
     var cs=window.getComputedStyle ? getComputedStyle(stage) : null;
     var pl=cs?parseFloat(cs.paddingLeft)||0:4, pr=cs?parseFloat(cs.paddingRight)||0:4;
@@ -628,14 +734,15 @@
 
   // ---------------- video: MJPEG (fetch stream -> canvas, auto-reconnect)
   function isHidden(){ return document.visibilityState==='hidden'; }
+  function screenActive(){ return curTab==='screen' && !isHidden(); }
   function mjpegStop(){
     if(mj.ctrl){ try{ mj.ctrl.abort(); }catch(e){} mj.ctrl=null; }
     mj.connected=false;
   }
   function mjpegSchedule(delay){
     clearTimeout(mj.timer);
-    if(mode!=='mjpeg' || !useFallback || isHidden()) return;
-    mj.timer=setTimeout(function(){ if(mode==='mjpeg' && useFallback && !isHidden()) mjpegConnect(); }, delay||800);
+    if(mode!=='mjpeg' || !useFallback || !screenActive()) return;
+    mj.timer=setTimeout(function(){ if(mode==='mjpeg' && useFallback && screenActive()) mjpegConnect(); }, delay||800);
   }
   function startFallback(msg){
     if(useFallback) return;
@@ -651,7 +758,7 @@
   function mjpegConnect(){
     mjpegStop();
     clearTimeout(mj.timer);
-    if(mode!=='mjpeg' || isHidden()) return;
+    if(mode!=='mjpeg' || !screenActive()) return;
     var gen=++mj.gen;
     mj.reconnects++;
     var ctrl=null;
@@ -683,7 +790,7 @@
       if(gen!==mj.gen) return;
       mj.connected=false;
       mj.lastErr=(e && e.message) || String(e);
-      if(!isHidden()) mjpegSchedule(800);
+      if(screenActive()) mjpegSchedule(800);
     });
   }
   function mjpegFind(buf, pat, from){
@@ -761,14 +868,14 @@
     if(ph && ph.style.display!=='none') ph.style.display='none';
   }
   function mjpegWatchdog(){
-    if(mode!=='mjpeg' || !useFallback || isHidden()) return;
+    if(mode!=='mjpeg' || !useFallback || !screenActive()) return;
     var now=Date.now();
     if(!mj.connected || now-mj.lastAt>6000){ mjpegConnect(); return; }
     if(mj.lastDrawAt && now-mj.lastDrawAt>10000){ mj.decoding=false; mj.pending=null; mjpegConnect(); }
   }
 
   // ---------------- video dispatch
-  var framesSeen=0; function noFrameFallback(){ var f0=framesSeen; setTimeout(function(){ if(framesSeen===f0 && !useFallback) startFallback('H.264 스트림이 없어 MJPEG로 전환했습니다'); }, 4000); }
+  var framesSeen=0; function noFrameFallback(){ var f0=framesSeen; setTimeout(function(){ if(framesSeen===f0 && !useFallback && curTab==='screen') startFallback('H.264 스트림이 없어 MJPEG로 전환했습니다'); }, 4000); }
   function handleBinary(buf){ framesSeen++;
     var u8=new Uint8Array(buf);
     if(u8.length<2) return;
@@ -944,6 +1051,7 @@
   }
   function fsEnter(){
     if(fsActive) return;
+    if(curTab==='sync') setTab('screen', false);
     var p=null;
     try{
       if(wrapEl.requestFullscreen) p=wrapEl.requestFullscreen({navigationUI:'hide'});
@@ -1069,10 +1177,242 @@
     setTimeout(stats,1000);
   }
 
+  // ---------------- Sync tab (gshare-sync + Google Photos; never wakes the device)
+  var tabScreen=document.getElementById('tabScreen'), tabSync=document.getElementById('tabSync');
+  var syncSeq=0, syncBusy=false, cfgDirty=false, noVideoOn=false, timerOn=false, syncAutoT=0;
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function fmtBytes(n){ n=Number(n)||0; if(n<0) n=0; var u=['B','KB','MB','GB','TB'], i=0; while(n>=1024 && i<u.length-1){ n/=1024; i++; } return (i? n.toFixed(n>=100?0:1) : Math.round(n))+' '+u[i]; }
+  function fmtDur(s){ s=Math.max(0,Math.round(Number(s)||0)); var h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60; if(h) return h+'시간 '+m+'분'; if(m) return m+'분 '+x+'초'; return x+'초'; }
+  function pad2(n){ return (n<10?'0':'')+n; }
+  function fmtClock(ep){ if(!ep) return '—'; var d=new Date(ep*1000); return pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds()); }
+  function fmtDate(ep){ if(!ep) return '—'; var d=new Date(ep*1000); return (d.getMonth()+1)+'/'+d.getDate()+' '+fmtClock(ep); }
+
+  function setTab(t, persist){
+    curTab=(t==='sync')?'sync':'screen';
+    document.body.classList.toggle('tab-sync', curTab==='sync');
+    if(tabScreen){ tabScreen.classList.toggle('on', curTab==='screen'); tabScreen.setAttribute('aria-selected', curTab==='screen'?'true':'false'); }
+    if(tabSync){ tabSync.classList.toggle('on', curTab==='sync'); tabSync.setAttribute('aria-selected', curTab==='sync'?'true':'false'); }
+    if(curTab==='sync'){
+      if(mode==='mjpeg') mjpegStop();       /* stop /mjpeg: no stream => screen can idle-sleep, no wake */
+      clearTimeout(mj.timer);
+      syncRefresh(false);
+      startSyncAuto();
+    } else {
+      stopSyncAuto();
+      if(mode==='mjpeg'){ if(!useFallback) startFallback(''); else mjpegConnect(); }
+      requestAnimationFrame(fit);
+    }
+    if(persist!==false){
+      try{
+        var u=new URL(location.href);
+        if(curTab==='sync') u.searchParams.set('view','sync'); else u.searchParams.delete('view');
+        history.replaceState(null,'',u.pathname+(u.search||''));
+      }catch(e){}
+    }
+  }
+  function startSyncAuto(){ stopSyncAuto(); syncAutoT=setInterval(function(){ if(curTab==='sync' && !document.hidden && !syncBusy) syncRefresh(false); }, 15000); }
+  function stopSyncAuto(){ if(syncAutoT){ clearInterval(syncAutoT); syncAutoT=0; } }
+
+  function syncRefresh(manual){
+    var my=++syncSeq, rb=$('syncRefreshBtn');
+    if(manual && rb) rb.disabled=true;
+    var p1=fetch('/api/sync/status',{cache:'no-store'}).then(function(r){return r.json();});
+    var p2=fetch('/api/sync/photos',{cache:'no-store'}).then(function(r){return r.json();});
+    Promise.all([p1,p2]).then(function(a){
+      if(my!==syncSeq) return;
+      renderSyncStatus(a[0]); renderSyncPhotos(a[1]);
+      if(manual) showToast('Sync 상태를 새로고침했습니다');
+    }).catch(function(e){
+      if(my!==syncSeq) return;
+      showToast('상태 조회 실패: '+((e&&e.message)||e));
+    }).then(function(){ if(manual && rb) rb.disabled=false; });
+  }
+
+  function renderSyncStatus(s){
+    if(!s || !s.ok) return;
+    var t=s.timer||{}, sv=s.service||{}, c=s.config||{};
+    timerOn=!!(t.enabled && t.active);
+    var tag=$('syncTimerTag');
+    if(tag){ tag.textContent=timerOn?'ON':'OFF'; tag.className='tag '+(timerOn?'ok':'off'); }
+    var st=$('syncTimerState');
+    if(st) st.innerHTML=(timerOn?'<b>켜짐</b>':'<b>꺼짐</b>')+' <small>'+esc((t.unit_file_state||'?')+' · '+(t.state||'?')+(t.sub_state?'/'+t.sub_state:''))+'</small>';
+    var sw=$('syncTimerSw');
+    if(sw){ sw.classList.toggle('on', timerOn); sw.setAttribute('aria-pressed', timerOn?'true':'false'); }
+    var nx=$('syncNext');
+    if(nx){
+      if(t.next_epoch){
+        var left=t.next_epoch-(s.time||Date.now()/1000);
+        nx.innerHTML=esc(fmtClock(t.next_epoch))+' <small>'+(left>0?esc(fmtDur(left))+' 후':'곧 실행')+'</small>';
+      } else nx.textContent='예정 없음';
+    }
+    var la=$('syncLast');
+    if(la){
+      if(sv.started_epoch){
+        var ok=(sv.result==='success' && sv.exit_status===0);
+        la.innerHTML=esc(fmtClock(sv.started_epoch))+(sv.finished_epoch?' → '+esc(fmtClock(sv.finished_epoch)):'')+
+          ' <small>'+(sv.active?'실행 중':(ok?'성공':'실패 '+(sv.result||'?')+' '+sv.exit_status))+'</small>';
+      } else la.textContent='기록 없음';
+    }
+    if(!cfgDirty){
+      var iv=$('cfgInterval'); if(iv && c.interval_min!=null) iv.value=String(c.interval_min);
+      var ag=$('cfgAge'); if(ag && c.max_age_days!=null) ag.value=String(c.max_age_days);
+      noVideoOn=(c.include_video===false);
+      var nv=$('cfgNoVideo'); if(nv){ nv.classList.toggle('on', noVideoOn); nv.setAttribute('aria-pressed', noVideoOn?'true':'false'); }
+      var ex=$('cfgExcl'); if(ex) ex.value=(c.exclude_exts||[]).join(', ');
+      var rt=$('cfgRoot'); if(rt) rt.value=c.src_root||'';
+      var dp=$('cfgDepth'); if(dp && c.max_depth!=null) dp.value=String(c.max_depth);
+    }
+    var hint=$('cfgHint');
+    if(hint){
+      hint.textContent='설정 파일: '+(s.config_path||'/etc/gshare-sync.conf')+' · 저장하면 '+((s.defaults&&s.defaults.interval_min===c.interval_min)?'기본 5분':'타이머 '+c.interval_min+'분')+'으로 적용됩니다';
+      if(t.override_present) hint.textContent+=' · override 있음';
+      if(s.config_error) hint.textContent+=' · ! '+s.config_error;
+    }
+    var j=s.journal||{}, jt=$('syncLogTag'), jl=$('syncLog');
+    if(jl){
+      var lines=(j&&j.lines)||[];
+      jl.textContent=lines.length?lines.join('\n'):(((j&&j.error)||'로그가 없습니다'));
+      if(jt) jt.textContent=lines.length?lines.length+'줄':'없음';
+    }
+    var m=s.mount||{}, ft=$('syncFilesTag'), fl=$('syncFiles'), ri=$('syncRootInfo');
+    if(ft) ft.textContent=(m.count||0)+'개 · '+fmtBytes(m.total_bytes||0);
+    if(fl){
+      var files=m.files||[];
+      fl.innerHTML=files.length?files.map(function(f){
+        var icon=/\.(mp4|mov|mkv|webm|3gp|m4v)$/i.test(f.name||'')?'🎬':'🖼';
+        return '<li><span>'+icon+'</span><span class="fn" title="'+esc(f.src||f.name)+'">'+esc(f.name)+(f.mounted?'':' <small style="color:var(--bad)">(미마운트)</small>')+
+          '</span><span class="fs">'+fmtBytes(f.size)+' · '+esc(fmtDate(f.mtime))+'</span></li>';
+      }).join(''):'<li style="color:var(--dim)">마운트된 파일이 없습니다</li>';
+    }
+    if(ri) ri.textContent='스캔 경로 '+esc(c.src_root||'?')+((s.src_root_mounted===false)?' (마운트 안 됨!)':' (마운트됨)')+
+      ' · 마운트 '+esc(m.mounted_count||0)+'/'+esc(m.count||0)+' · 최근 '+((m.files||[]).length)+'개 표시'+
+      (c.exclude_exts&&c.exclude_exts.length?' · 제외 '+esc(c.exclude_exts.join(',')):'')+(c.include_video===false?' · 동영상 제외':' · 동영상 포함');
+  }
+
+  function renderSyncPhotos(p){
+    if(!p || !p.ok) return;
+    var main=p.main||null;
+    var tag=$('photoStateTag');
+    if(tag){ tag.textContent=main?'실행 중':'중지'; tag.className='tag '+(main?'ok':'off'); }
+    $('phPid').innerHTML=main?('PID '+esc(main.pid)+' <small>'+esc(fmtDur(main.elapsed_s))+' 경과</small>'):'프로세스 없음';
+    $('phCpu').textContent=main?(main.cpu_pct+'%'):'—';
+    $('phMem').textContent=main?(main.rss_mb+' MB'):'—';
+    $('phTime').innerHTML=main?(esc(fmtDur(main.cpu_seconds))+' <small>CPU 누적 · '+esc(main.etime)+'</small>'):'—';
+    var db=p.db||{};
+    function dbsz(k){ var d=db[k]||{}; return d.exists?fmtBytes(d.size):'없음'; }
+    $('phDb').textContent=dbsz('db');
+    var wh=(db.wal&&db.wal.exists)?db.wal.size:0, bs=(db.db&&db.db.exists)?db.db.size:0;
+    $('phWal').innerHTML=wh?(fmtBytes(wh)+(bs?' <small>'+Math.round(wh/bs*100)+'%</small>':'')):'없음';
+    var w=$('phWake');
+    if(w){
+      var wk=p.wakefulness||'', awake=(wk==='Awake'), asleep=(wk==='Asleep');
+      w.innerHTML=wk?('<span style="color:'+(awake?'#f5a524':(asleep?'var(--ok)':'var(--fg)'))+'">'+esc(wk)+'</span> <small>'+(awake?'화면 켜짐':(asleep?'절전 중':''))+'</small>'):'알 수 없음';
+    }
+    $('phTemp').textContent=(p.temp_c!=null)?(p.temp_c+'°C'):'—';
+    $('phLoad').textContent=(p.loadavg&&p.loadavg.length)?p.loadavg.join(' / '):'—';
+    var mem=(p.memory&&p.memory.mem)||{};
+    $('phMemFree').innerHTML=mem.total?(esc(mem.used)+' / '+esc(mem.total)+' MB <small>가용 '+(mem.available!=null?esc(mem.available):'?')+' MB</small>'):'—';
+    var net=p.net;
+    $('phNet').innerHTML=net?('RX '+fmtBytes(net.rx_bytes)+' <small>TX '+fmtBytes(net.tx_bytes)+'</small>'):'—';
+  }
+
+  function syncPost(url, body){
+    var opt={method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'}};
+    if(body!==undefined) opt.body=JSON.stringify(body);
+    return fetch(url,opt).then(function(r){
+      return r.text().then(function(t){
+        var j={}; try{ j=JSON.parse(t); }catch(e){ j={ok:false,error:'HTTP '+r.status}; }
+        if(j._status==null) j._status=r.status;
+        return j;
+      });
+    });
+  }
+
+  if(tabScreen) tabScreen.addEventListener('click', function(){ if(curTab!=='screen') setTab('screen'); });
+  if(tabSync) tabSync.addEventListener('click', function(){ if(curTab!=='sync') setTab('sync'); });
+  if($('syncRefreshBtn')) $('syncRefreshBtn').addEventListener('click', function(){ syncRefresh(true); });
+
+  if($('syncTimerSw')) $('syncTimerSw').addEventListener('click', function(){
+    if(syncBusy) return; syncBusy=true;
+    var target=!timerOn, b=this; b.disabled=true;
+    syncPost('/api/sync/toggle',{enabled:target}).then(function(j){
+      if(j.ok) showToast(target?'타이머를 켰습니다':'타이머를 껐습니다');
+      else showToast('전환 실패: '+(j.error||j.output||('HTTP '+j._status)));
+      if(j.status) renderSyncStatus(j.status); else syncRefresh(false);
+    }).catch(function(e){ showToast('전환 실패: '+((e&&e.message)||e)); })
+    .then(function(){ syncBusy=false; b.disabled=false; });
+  });
+
+  if($('syncRunBtn')) $('syncRunBtn').addEventListener('click', function(){
+    if(syncBusy) return; syncBusy=true;
+    var b=this, old=b.textContent; b.disabled=true; b.textContent='실행 중…';
+    syncPost('/api/sync/run').then(function(j){
+      if(j.ok) showToast('동기화 실행 완료'+(j.duration_s!=null?' ('+j.duration_s+'초)':''));
+      else showToast('동기화 실행 실패: '+(j.error||j.output||('HTTP '+j._status)));
+      if(j.status) renderSyncStatus(j.status); else syncRefresh(false);
+    }).catch(function(e){ showToast('실행 실패: '+((e&&e.message)||e)); })
+    .then(function(){ syncBusy=false; b.disabled=false; b.textContent=old; });
+  });
+
+  if($('photoRestartBtn')) $('photoRestartBtn').addEventListener('click', function(){
+    if(syncBusy) return;
+    if(!window.confirm('Google 포토 프로세스를 강제 종료하고 다시 시작할까요?\n(WAL 정리·재기동, FGP 스푸핑 자동 적용)')) return;
+    syncBusy=true;
+    var b=this, old=b.textContent; b.disabled=true; b.textContent='재기동 중…';
+    syncPost('/api/sync/photos/restart').then(function(j){
+      if(j.ok){
+        var bd=(j.before&&j.before.db)||{}, ad=(j.after&&j.after.db)||{};
+        showToast('포토 재기동 완료 · PID '+(j.after&&j.after.pid)+' · WAL '+(bd.wal?fmtBytes(bd.wal.size):'?')+' → '+(ad.wal?fmtBytes(ad.wal.size):'?'));
+      } else showToast('포토 재기동 실패: '+(j.error||j.start_output||('HTTP '+j._status)));
+      syncRefresh(false);
+    }).catch(function(e){ showToast('재기동 실패: '+((e&&e.message)||e)); })
+    .then(function(){ syncBusy=false; b.disabled=false; b.textContent=old; });
+  });
+
+  if($('cfgNoVideo')) $('cfgNoVideo').addEventListener('click', function(){
+    noVideoOn=!noVideoOn; cfgDirty=true;
+    this.classList.toggle('on', noVideoOn); this.setAttribute('aria-pressed', noVideoOn?'true':'false');
+  });
+  ['cfgInterval','cfgAge','cfgExcl','cfgRoot','cfgDepth'].forEach(function(id){
+    var e=$(id); if(!e) return;
+    e.addEventListener('input', function(){ cfgDirty=true; });
+    e.addEventListener('change', function(){ cfgDirty=true; });
+  });
+  if($('cfgSaveBtn')) $('cfgSaveBtn').addEventListener('click', function(){
+    if(syncBusy) return;
+    var iv=parseInt($('cfgInterval').value,10), age=parseInt($('cfgAge').value,10), depth=parseInt($('cfgDepth').value,10);
+    var ex=$('cfgExcl').value.split(/[,\s]+/).map(function(x){ return x.trim().toLowerCase(); }).filter(function(x){ return !!x; })
+      .map(function(x){ return x.charAt(0)==='.'?x:('.'+x); });
+    if(isNaN(age) || age<1 || age>90){ showToast('최근 기준 일수는 1~90 사이여야 합니다'); return; }
+    if(isNaN(depth) || depth<1 || depth>12){ showToast('최대 깊이는 1~12 사이여야 합니다'); return; }
+    var root=$('cfgRoot').value.trim();
+    if(!root){ showToast('스캔 경로를 입력하세요'); return; }
+    var payload={interval_min:iv, max_age_days:age, include_video:!noVideoOn, exclude_exts:ex, src_root:root, max_depth:depth};
+    syncBusy=true;
+    var b=this, old=b.textContent; b.disabled=true; b.textContent='저장 중…';
+    syncPost('/api/sync/config', payload).then(function(j){
+      if(j.ok){
+        cfgDirty=false;
+        showToast('설정 저장됨 · 주기 '+j.config.interval_min+'분'+(j.timer_updated?' (타이머 반영)':''));
+        if(j.status) renderSyncStatus(j.status); else syncRefresh(false);
+      } else showToast('저장 실패: '+(j.error||('HTTP '+j._status)));
+    }).catch(function(e){ showToast('저장 실패: '+((e&&e.message)||e)); })
+    .then(function(){ syncBusy=false; b.disabled=false; b.textContent=old; });
+  });
+
   // ---------------- boot
   function boot(){
     fit();
-    if(mode==='mjpeg') startFallback('');
+    var startSync=true;
+    try{
+      var sp=new URLSearchParams(location.search);
+      var vt=(sp.get('view')||sp.get('tab')||'').toLowerCase();
+      if(vt==='screen' || location.hash==='#screen') startSync=false;
+    }catch(e){}
+    if(startSync) setTab('sync', false);
+    else if(mode==='mjpeg') startFallback('');
     connect(); poll(); stats(); drawLoop();
     setInterval(poll, 4000);
     setInterval(mjpegWatchdog, 1500);
@@ -1085,18 +1425,19 @@
       if(document.hidden){ wantConnect=true; if(mode==='mjpeg') mjpegStop(); }
       else {
         if(!ws || ws.readyState>1){ retry=0; scheduleRetry(); }
-        if(mode==='mjpeg' && useFallback) mjpegConnect();
+        if(mode==='mjpeg' && useFallback && screenActive()) mjpegConnect();
+        if(curTab==='sync') syncRefresh(false);
       }
     });
     window.addEventListener('pageshow', function(e){
-      if(e.persisted || Date.now()-mj.lastAt>2500){ if(mode==='mjpeg' && useFallback) mjpegConnect(); }
+      if(e.persisted || Date.now()-mj.lastAt>2500){ if(mode==='mjpeg' && useFallback && screenActive()) mjpegConnect(); }
       if(!ws || ws.readyState>1){ scheduleRetry(); }
     });
     window.addEventListener('online', function(){
-      if(mode==='mjpeg' && useFallback && !isHidden()) mjpegConnect();
+      if(mode==='mjpeg' && useFallback && screenActive()) mjpegConnect();
     });
     window.addEventListener('focus', function(){
-      if(mode==='mjpeg' && useFallback && !isHidden() && Date.now()-mj.lastAt>2500) mjpegConnect();
+      if(mode==='mjpeg' && useFallback && screenActive() && Date.now()-mj.lastAt>2500) mjpegConnect();
     });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();

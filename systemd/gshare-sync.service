@@ -4,6 +4,6 @@ After=waydroid-session.service
 
 [Service]
 Type=oneshot
-# Optional overrides (GSHARE_SRC_ROOT, GSHARE_ADB_SERIAL, GSHARE_WINDOW_DAYS, ...)
-EnvironmentFile=-/etc/default/gshare-sync
+# Optional settings are read from /etc/gshare-sync.conf (JSON) — see
+# config/gshare-sync.conf.example. The viewer Sync tab edits the same file.
 ExecStart=/usr/bin/python3 /usr/local/bin/gshare-sync.py

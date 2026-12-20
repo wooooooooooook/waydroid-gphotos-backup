@@ -92,8 +92,9 @@
 - **원인**: 이 Waydroid/LineageOS 이미지에서 PowerManager 타임아웃 슬립 경로가 동작하지 않습니다.
   60초 경과 후 `userActivitySummary`가 `0x4(DREAM)` → `0x0`까지 가지만 실제 슬립으로 이어지지 않음(`mStayOn=false`).
 - **해결**: 뷰어의 `PowerManager` + `AUTO_SLEEP_SECONDS=120`.
-  - 깨우기: `Asleep`일 때만 `input keyevent 224`(WAKEUP). 트리거: `GET /`·`/index.html`, `/mjpeg` 연결 시작,
+  - 깨우기: `Asleep`일 때만 `input keyevent 224`(WAKEUP). 트리거: `?view=screen`/`?tab=screen`/`#screen`으로 연 `GET /`·`/index.html`, `/mjpeg` 연결 시작,
     입력(WS touch/swipe/key/text/scroll, RPC tap/longpress/swipe/text/key/app, legacy `/api/tap|swipe|key|text`, `/api/screen_on`).
+    기본 `GET /`는 Sync 탭으로 열리며 `POWER.note_activity`를 호출하지 않습니다(화면 미깨움). Sync 탭의 `/api/sync/*` 조회·설정 변경·포토 재기동도 깨우지 않습니다.
   - 재우기: 마지막 활동(스트림 종료·입력·페이지) 후 120초 경과 && 활성 `/mjpeg` 스트림 0일 때만.
     `Awake` 확인 후 `keyevent 223`(SLEEP) → 0.3초 간격 최대 4회 확인, 그래도 `Awake`면 `26`(POWER 토글) 폴백.
   - 상태 조회(`/api/status`, `/api/ping`, `/api/rpc/status|ui|screenshot`, `/frame.png`)는 깨우지 않습니다.
@@ -159,7 +160,7 @@
 | NAS HDD 절전 | 5분마다 NFS `stat`/`readdir` → 디렉터리 mtime 캐시가 풀리면 HDD가 깨어날 수 있음 | 새 파일이 있을 때만 접근 |
 | 부하 | 작음(디렉터리 mtime으로 가지치기: 최근 수정 디렉터리만 내려감) | 매우 작음 |
 
-절충: timer 주기를 15~30분으로 늘리거나 `GSHARE_WINDOW_DAYS`를 줄이기, 연/월 폴더 구조를 활용해 `GSHARE_MAX_DEPTH`를 조정.
+절충: `/etc/gshare-sync.conf`(또는 뷰어 Sync 탭)에서 `interval_min`을 15~30분으로 늘리거나 `max_age_days`를 줄이기, 연/월 폴더 구조를 활용해 `max_depth`를 조정.
 안정성(누락 복구)이 필요하면 mtime 스캔을 유지하는 편이 낫습니다.
 
 ---
@@ -204,3 +205,24 @@
 - `VIDEO_STREAM=0`의 `/mjpeg`는 `MJPEG_W=720`(요청 `?w=720`) 고정 + `MJPEG_INTERVAL=0.20`초 + `MJPEG_QUALITY=72`입니다.
   H.264용 `max_size`(`1080/1620/2400`)와 화질 드롭다운(`qSel`)은 MJPEG에서 아무 효과가 없어 이 저장소의 UI에서는 제거했습니다.
   화질을 바꾸려면 유닛의 `MJPEG_INTERVAL`·`MJPEG_QUALITY` 환경변수를 조정하세요.
+
+---
+
+## 17. `gphotos0.db-wal`이 GB 단위로 쌓임 — Sync 탭에서 포토 재기동
+
+- **증상**: Google 포토 `databases/gphotos0.db-wal`이 수백 MB~GB로 커집니다(실측 1.8 GB).
+  SD 여유·메모리 압박이 커지고 Photos CPU 사용이 높게 유지됩니다.
+- **원인**: Google 포토가 장시간 실행되며 SQLite WAL 체크포인트가 바로 정리되지 않은 상태입니다.
+- **해결**: 뷰어 **Sync 탭 → 포토 재기동**(`POST /api/sync/photos/restart`)을 누릅니다.
+  `am force-stop com.google.android.apps.photos` 후 `HomeActivity`를 다시 띄우며, WAL을 정리합니다(실측 1.8 GB → 17 KB).
+  화면을 깨우지 않고 FGP 스푸핑도 재적용됩니다. 백업 설정은 그대로 유지됩니다.
+  수동으로 할 때: `adb shell am force-stop com.google.android.apps.photos && adb shell am start -n com.google.android.apps.photos/.home.HomeActivity`.
+
+---
+
+## 18. 뷰어를 기본 주소로 열면 Sync 탭이 먼저 뜸 — `?view=screen`
+
+- **증상**: 예전에는 루트 주소(`/`)를 열면 화면이 바로 보였는데 지금은 Sync 탭이 열립니다.
+- **의도된 동작**: 기본 탭을 **Sync**로 두어 상태 조회만으로는 기기를 깨우지 않습니다(탭 순서 `Sync | 화면`, 초기 `tabSync.on`).
+  화면을 바로 열려면 `?view=screen`(또는 `?tab=screen`·`#screen`)을 붙이거나 `화면` 탭을 누르세요.
+  Sync 탭에서는 MJPEG 스트림을 연결하지 않고(`/mjpeg` 중단) 15초 간격으로 `/api/sync/status`·`/api/sync/photos`만 갱신합니다.

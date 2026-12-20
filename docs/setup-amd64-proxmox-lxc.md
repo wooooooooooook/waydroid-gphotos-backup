@@ -223,7 +223,7 @@ Play 스토어(`com.android.vending`)가 활성 상태이므로 Google 계정으
 (실측 버전 `8.4.0.1038368332`, base.apk 서명 인증서 DER SHA-256 `3d7a1223…994a` = arm64 APK와 동일).
 
 설치 후 `scripts/debloat-apps.sh`로 불필요 앱을 비활성화합니다(Google 포토/GMS/GSF/Magisk/SystemUI 등 유지, 45개 안팎 비활성화).
-**Play 스토어는 로그인·백업 ON 확인 전까지 끄지 마세요.**
+**Play 스토어는 로그인·백업 ON 확인 전까지 끄지 마세요.** 확인 뒤에는 `waydroid shell -- pm disable-user --user 0 com.android.vending`(또는 `scripts/debloat-apps.sh --with-play-store`)로 끌 수 있습니다.
 
 ---
 
@@ -238,6 +238,7 @@ mkdir -p /root/.local/share/waydroid/data/media/0/DCIM/gshare
 chown 1000:1023 /root/.local/share/waydroid/data/media/0/DCIM/gshare || true
 chmod 755 /root/.local/share/waydroid/data/media/0/DCIM/gshare
 
+install -m644 config/gshare-sync.conf.example /etc/gshare-sync.conf   # 선택 (없어도 기본값으로 동작)
 install -m644 systemd/gshare-sync.service systemd/gshare-sync.timer /etc/systemd/system/
 systemctl daemon-reload
 # 로그인·백업 ON 전에는 켜지 말 것
@@ -246,7 +247,7 @@ systemctl daemon-reload
 - 상태 확인: `findmnt /mnt/nas-gshare` (ro로 보여야 함), `mount | grep DCIM/gshare | wc -l` (파일 단위 bind mount 수)
 - 스캔 로그: `journalctl -u gshare-sync.service -n 20 --no-pager`
 - 실측: 95개 파일 스캔 **1.2초**, timer 5분 주기, 새 파일 1건 추가 시 바인드 마운트 + 스캔 브로드캐스트 → 업로드 완료까지 약 13초.
-- 환경변수는 arm64 문서 13장 표와 동일(`/etc/default/gshare-sync`).
+- 설정은 `/etc/gshare-sync.conf`(JSON) — 키와 기본값은 arm64 문서 13장 표와 같고, 뷰어 Sync 탭에서도 편집할 수 있습니다.
 
 ---
 
@@ -264,6 +265,7 @@ curl -sS http://127.0.0.1:8088/api/ping
 ```
 
 - `VIDEO_STREAM=0` + `AUTO_SLEEP_SECONDS=120` (arm64와 같은 유닛).
+- 기본 화면은 **Sync** 탭이며 gshare-sync·Google 포토 상태 조회, `/etc/gshare-sync.conf` 편집, 타이머 제어, 포토 재기동(WAL 정리)을 화면을 깨우지 않고 처리합니다. 화면은 `화면` 탭 또는 `?view=screen`으로 열면 됩니다. API는 arm64 문서 14장과 같습니다.
 - 원격 접속은 Tailscale Serve(`tailscale serve --bg --https=8446 http://127.0.0.1:8088`)나 LAN 바인드로.
 - `H.264` 스트림은 이 환경에서도 `MediaCodec 0x80001001`로 실패하므로 끄는 것을 권장합니다.
   (`CodecException` 680건 → 0건, PVE 온도 82 → 67~72 °C, load 5.85 → 1.19)
@@ -279,6 +281,7 @@ curl -sS http://127.0.0.1:8088/api/ping
 4. `systemctl enable --now gshare-sync.timer`
 5. NAS에 새 사진을 넣고 Google 포토에서 **"Backed up / Original quality / This item doesn't take up space in your account storage."** 와
    계정 용량 불변(예: 262.08 MB of 15 GB 그대로)을 확인합니다.
+6. 필요하면 Play 스토어를 끄고(`pm disable-user --user 0 com.android.vending`), Google 포토 `gphotos0.db-wal`이 크게 쌓이면 뷰어 Sync 탭에서 **포토 재기동**으로 정리합니다.
 
 ---
 

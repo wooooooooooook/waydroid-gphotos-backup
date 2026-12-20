@@ -1,0 +1,8 @@
+{
+  "interval_min": 5,
+  "max_age_days": 3,
+  "include_video": true,
+  "exclude_exts": [],
+  "src_root": "/mnt/nas-gshare",
+  "max_depth": 6
+}
