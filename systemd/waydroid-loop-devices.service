@@ -1,0 +1,11 @@
+[Unit]
+Description=Create loop device nodes for Waydroid
+Before=waydroid-container.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c "for i in 0 1 2 3 4 5 6 7; do [ -b /dev/loop$i ] || mknod /dev/loop$i b 7 $i; done"
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Ensure nftables NAT/forward rules for waydroid0
+After=network-online.target lxc-net.service waydroid-container.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/waydroid-nat-fix.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

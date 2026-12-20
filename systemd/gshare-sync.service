@@ -1,0 +1,9 @@
+[Unit]
+Description=gshare recent-file bind-mount sync (NAS -> Waydroid DCIM/gshare)
+After=waydroid-session.service
+
+[Service]
+Type=oneshot
+# Optional overrides (GSHARE_SRC_ROOT, GSHARE_ADB_SERIAL, GSHARE_WINDOW_DAYS, ...)
+EnvironmentFile=-/etc/default/gshare-sync
+ExecStart=/usr/bin/python3 /usr/local/bin/gshare-sync.py

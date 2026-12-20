@@ -1,0 +1,4 @@
+# viewer/app.py uses only the Python standard library.
+# Pillow is needed for the MJPEG endpoint (/mjpeg) to encode screencap frames as JPEG.
+# On Debian: sudo apt-get install -y python3-pil   (or: pip install -r requirements.txt)
+Pillow>=9.0

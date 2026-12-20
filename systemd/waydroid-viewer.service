@@ -1,0 +1,38 @@
+[Unit]
+Description=Waydroid viewer (MJPEG screen viewer + agent RPC)
+After=waydroid-session.service network-online.target
+Wants=waydroid-session.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/redroid-viewer
+Environment=PYTHONUNBUFFERED=1
+# Waydroid's DHCP address on waydroid0 (192.168.240.0/24); check with `waydroid status`
+Environment=ADB_SERIAL=192.168.240.112:5555
+Environment=PORT=8088
+# Comma-separated addresses to listen on. Keep 127.0.0.1; add your LAN IP and/or
+# Tailscale IP if you want to reach the viewer from other devices, e.g.
+#   BIND_ADDRS=127.0.0.1,192.168.1.10,<TAILSCALE_IP>
+Environment=BIND_ADDRS=127.0.0.1
+Environment=SCRCPY_SERVER=/opt/redroid-viewer/scrcpy-server-v5.1
+Environment=UI_APK_LOCAL=/opt/redroid-viewer/u2.apk
+Environment=DEVICE_LABEL=waydroid-gphotos
+Environment=VIEWER_UNIT=1
+Environment="VIEWER_TITLE=Waydroid Viewer"
+Environment=VIEWER_ACCENT=#f5a623
+Environment=MAX_SIZE=1248
+Environment=MAX_FPS=30
+Environment=LEVELS=720,1248
+# Optional, display-only links shown in the page help text:
+#Environment=HTTP_URL=http://192.168.1.10:8088/
+#Environment=HTTPS_URL=https://<TAILSCALE_HOST>/
+# Waydroid has no working H.264 encoder on many kernels: use MJPEG/screencap only.
+Environment=VIDEO_STREAM=0
+# Put the screen to sleep (keyevent 223) after this much viewer idle time; 0 disables.
+Environment=AUTO_SLEEP_SECONDS=120
+ExecStart=/usr/bin/python3 /opt/redroid-viewer/app.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

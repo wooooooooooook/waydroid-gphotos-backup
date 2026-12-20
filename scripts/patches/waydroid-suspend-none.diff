@@ -1,0 +1,13 @@
+--- a/usr/lib/waydroid/tools/services/hardware_manager.py
++++ b/usr/lib/waydroid/tools/services/hardware_manager.py
+@@ -1,6 +1,8 @@
+     def suspend():
+         cfg = tools.config.load(args)
+-        if cfg["waydroid"]["suspend_action"] == "stop":
++        action = cfg["waydroid"]["suspend_action"]
++        if action == "stop":
+             tools.actions.session_manager.stop(args)
+-        else:
++        elif action == "freeze":
+             tools.actions.container_manager.freeze(args)
++        # action == "none": keep the container running

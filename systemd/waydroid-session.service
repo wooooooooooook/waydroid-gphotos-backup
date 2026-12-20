@@ -1,0 +1,13 @@
+[Unit]
+Description=Waydroid headless session (weston+pipewire+dbus)
+After=waydroid-container.service waydroid-loop-devices.service
+Requires=waydroid-container.service
+
+[Service]
+Type=simple
+ExecStart=/root/start-session.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

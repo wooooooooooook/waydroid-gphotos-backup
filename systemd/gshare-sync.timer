@@ -1,0 +1,12 @@
+[Unit]
+Description=Run gshare-sync every 5 minutes
+
+[Timer]
+OnBootSec=2min
+# 5 min keeps NAS->Google Photos latency low; raise to 15-30min if the NFS
+# polling wakes NAS HDDs that should stay spun down.
+OnUnitActiveSec=5min
+Unit=gshare-sync.service
+
+[Install]
+WantedBy=timers.target

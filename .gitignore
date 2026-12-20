@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Local / runtime artifacts
+*.bak
+*.bak-*
+*.orig
+*.swp
+*.log
+.env
+.env.*
+state.json
+/system/
+__MACOSX/
+.DS_Store

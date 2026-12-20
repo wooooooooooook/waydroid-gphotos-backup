@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>__VIEWER_TITLE__</title>
+<style>
+  :root{
+    --bg:#0b0e13; --panel:#11161f; --panel2:#161d28; --line:#232c3a;
+    --fg:#e8eef8; --dim:#8b9bb4; --acc:#4da3ff; --ok:#3ddc84; --bad:#ff5d5d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Roboto,"Noto Sans KR",sans-serif;
+    overscroll-behavior:none;overflow:hidden;-webkit-text-size-adjust:100%}
+  #wrap{display:flex;flex-direction:column;height:100vh;height:100dvh}
+  header{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--panel);
+    border-bottom:1px solid var(--line);flex:0 0 auto;
+    padding-top:calc(6px + env(safe-area-inset-top))}
+  .brand{display:flex;align-items:center;gap:5px;flex:0 0 auto;font-weight:700;font-size:13.5px;letter-spacing:.2px;white-space:nowrap}
+  .brand .unit{flex:0 0 auto;background:__VIEWER_ACCENT__;color:#07111f;border-radius:6px;padding:1px 6px;
+    font-size:10.5px;font-weight:800;letter-spacing:.3px;line-height:1.5}
+  .brand .sep{flex:0 0 auto;color:var(--dim);font-weight:500}
+  .brand .dev{min-width:0}
+  .brand small{color:var(--dim);font-weight:500;margin-left:2px;font-size:10.5px;flex:0 0 auto}
+  .stat{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:11px;color:var(--dim);
+    white-space:nowrap;overflow:hidden;min-width:0}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+  .dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+  .dot.off{background:var(--bad);box-shadow:0 0 6px var(--bad)}
+  .dot.warn{background:#f5a524;box-shadow:0 0 6px #f5a524}
+  #focus{max-width:26vw;overflow:hidden;text-overflow:ellipsis}
+  .hbtn{flex:0 0 34px;height:34px;border-radius:9px;font-size:15px}
+  .hbtn.txt{font-size:9.5px;letter-spacing:.3px;font-weight:700;color:var(--dim)}
+  #httpsbar{display:none;align-items:center;gap:8px;padding:6px 8px;background:#16263f;
+    border-bottom:1px solid #274069;font-size:11.5px;color:#cfe0f5;line-height:1.35;flex:0 0 auto}
+  #httpsbar.on{display:flex}
+  #httpsbar span{flex:1 1 auto;min-width:0}
+  #httpsOpen{flex:0 0 auto;background:#2a5c9c;color:#fff;text-decoration:none;border-radius:8px;
+    padding:5px 9px;font-weight:700;font-size:11.5px;white-space:nowrap}
+  #httpsClose{flex:0 0 26px;height:26px;border-radius:8px;font-size:13px;padding:0}
+  #body{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  #stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;
+    position:relative;background:#05070a;overflow:hidden;padding:4px}
+  #frame{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;
+    border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.55);cursor:crosshair;
+    background:#000}
+  #screen{position:absolute;inset:0;width:100%;height:100%;display:block;background:#000}
+  #hud{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+  .ring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+    border:2px solid var(--acc);opacity:.95;pointer-events:none;
+    animation:ring .45s ease-out forwards}
+  @keyframes ring{from{transform:scale(.3);opacity:.95}to{transform:scale(1.5);opacity:0}}
+  .sd{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;
+    background:var(--acc);opacity:.85;pointer-events:none}
+  #placeholder{position:absolute;color:var(--dim);font-size:13px;text-align:center;line-height:1.6}
+  #panel{flex:0 0 auto;background:var(--panel);border-top:1px solid var(--line);
+    padding:7px 8px 4px;display:flex;flex-direction:column;gap:6px;
+    padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+  .row{display:flex;gap:6px}
+  button{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--fg);
+    border-radius:10px;padding:0;font-size:14px;font-family:inherit;font-weight:600;
+    display:flex;align-items:center;justify-content:center;gap:4px;height:44px;flex:1 1 0;
+    min-width:0;cursor:pointer;transition:background .12s,transform .06s;touch-action:manipulation}
+  button:active{background:#22304a;transform:scale(.98)}
+  button .ico{font-size:16px;line-height:1}
+  button .lb{font-size:10.5px;color:var(--dim);font-weight:500}
+  .sq{flex:0 0 44px}
+  #txt{flex:1 1 auto;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);
+    background:#0d1219;color:var(--fg);padding:0 12px;font-size:15px;font-family:inherit}
+  #txt:focus{outline:none;border-color:var(--acc)}
+  #sendBtn{flex:0 0 60px;background:#1b3a63;border-color:#2a5c9c}
+  .meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);
+    min-height:18px;overflow:hidden;white-space:nowrap}
+  select{background:#0d1219;color:var(--fg);border:1px solid var(--line);border-radius:8px;
+    padding:2px 4px;font-size:11px;font-family:inherit}
+  #help{position:fixed;inset:0;background:rgba(4,7,11,.86);display:none;z-index:20;
+    align-items:center;justify-content:center;padding:16px}
+  #help.on{display:flex}
+  #help .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:16px 16px 12px;max-width:440px;width:100%;font-size:12.5px;line-height:1.7;color:#c9d6e6;
+    max-height:92vh;overflow:auto}
+  #help h3{margin:0 0 8px;font-size:14px;color:var(--fg)}
+  #help p{margin:0 0 8px}
+  #help code{background:#0d1219;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:11px}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));
+    background:#26313f;color:#fff;font-size:12.5px;padding:9px 14px;border-radius:10px;
+    max-width:86vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;
+    border:1px solid #35455a;line-height:1.45;text-align:center}
+  #toast.show{opacity:1}
+  /* ---- fullscreen mode (requestFullscreen or CSS overlay fallback) ---- */
+  #fsbar,#fstxtrow{display:none}
+  body.fsmode header, body.fsmode #panel, body.fsmode #httpsbar{display:none}
+  body.fsmode #wrap{position:fixed;inset:0;height:100dvh;background:#000}
+  body.fsmode #stage{padding:0 0 calc(48px + env(safe-area-inset-bottom)) 0}
+  body.fsmode.fstxt #stage{padding-bottom:calc(102px + env(safe-area-inset-bottom))}
+  body.fsmode #frame{border-radius:0;box-shadow:none}
+  body.fsmode #fsbar{display:flex;position:absolute;left:8px;right:8px;
+    bottom:calc(4px + env(safe-area-inset-bottom));gap:6px;z-index:15}
+  body.fsmode #fsbar button{height:40px;flex:1 1 0;border-radius:10px;
+    background:rgba(23,31,44,.84);border:1px solid rgba(90,110,140,.55);color:#e8eef8;
+    font-size:15px;opacity:.86;backdrop-filter:blur(4px)}
+  body.fsmode #fsbar button:active{opacity:1;background:#22304a}
+  body.fsmode.fstxt #fstxtrow{display:flex;position:absolute;left:8px;right:8px;
+    bottom:calc(50px + env(safe-area-inset-bottom));gap:6px;z-index:15}
+  #fstxt{flex:1 1 auto;min-width:0;height:40px;border-radius:10px;border:1px solid rgba(90,110,140,.55);
+    background:rgba(13,18,25,.94);color:var(--fg);padding:0 10px;font-size:14px;font-family:inherit}
+  #fstxt:focus{outline:none;border-color:var(--acc)}
+  #fsSend{flex:0 0 56px;height:40px;background:#1b3a63;border-color:#2a5c9c}
+  @media (max-width:420px){
+    .brand small{display:none}
+  }
+  @media (min-width:900px){
+    #body{flex-direction:row}
+    #panel{width:330px;flex:0 0 330px;border-top:none;border-left:1px solid var(--line);
+      justify-content:flex-start;padding:12px;gap:10px;padding-bottom:12px}
+    #stage{padding:10px}
+    .navgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    button{height:52px}
+    button .lb{font-size:11.5px}
+    #focus{max-width:210px}
+    .meta{font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <div class="brand"><span class="unit" id="unitBadge">__VIEWER_UNIT__</span><span class="sep">·</span><span class="dev" id="devlabel">__DEVICE_LABEL__</span><small id="devsize">1080×2400</small></div>
+    <div class="stat"><span class="dot" id="dot"></span><span id="stxt">연결 중…</span><span id="focus"></span></div>
+    <button class="hbtn" id="fsBtn" title="전체화면 (터치 조작 가능)">⛶</button>
+    <button class="hbtn txt" id="shotBtn" title="원본 해상도 PNG 새 탭">PNG</button>
+    <button class="hbtn" id="helpBtn" title="사용 팁">?</button>
+  </header>
+  <div id="httpsbar">
+    <span id="httpsMsg"></span>
+    <a id="httpsOpen" href="#">HTTPS로 열기</a>
+    <button id="httpsClose" title="닫기">×</button>
+  </div>
+  <div id="body">
+    <div id="stage">
+      <div id="frame" style="width:270px;height:600px">
+        <canvas id="screen" width="1080" height="2400"></canvas>
+        <div id="hud"></div>
+      </div>
+      <div id="placeholder">화면을 불러오는 중…</div>
+      <div id="fsbar">
+        <button data-key="back" title="뒤로">◀</button>
+        <button data-key="home" title="홈">⌂</button>
+        <button data-key="recents" title="최근 앱">▣</button>
+        <button id="fsKb" title="텍스트 입력">⌨</button>
+        <button id="fsRefresh" title="화면 동기화">↻</button>
+        <button id="fsExit" title="전체화면 종료">⤡</button>
+      </div>
+      <div id="fstxtrow">
+        <input id="fstxt" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+               autocorrect="off" spellcheck="false" placeholder="텍스트 입력 (한글·영문)">
+        <button id="fsSend"><span class="lb">전송</span></button>
+      </div>
+    </div>
+    <aside id="panel">
+      <div class="row navgrid">
+        <button data-key="back"><span class="ico">◀</span><span class="lb">뒤로</span></button>
+        <button data-key="home"><span class="ico">⌂</span><span class="lb">홈</span></button>
+        <button data-key="recents"><span class="ico">▣</span><span class="lb">최근 앱</span></button>
+        <button id="syncBtn"><span class="ico">↻</span><span class="lb">새로고침</span></button>
+      </div>
+      <div class="row">
+        <input id="txt" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+               autocorrect="off" spellcheck="false" placeholder="텍스트 입력 (한글·영문)">
+        <button class="sq" data-key="delete" title="지우기"><span class="ico">⌫</span></button>
+        <button class="sq" data-key="enter" title="엔터"><span class="ico">⏎</span></button>
+        <button id="sendBtn"><span class="ico">➤</span><span class="lb">전송</span></button>
+      </div>
+      <div class="meta">
+        <span id="fps"></span>
+        <span id="lat"></span>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="help">
+  <div class="card">
+    <h3>사용 팁</h3>
+    <p>· 화면을 <b>탭</b>하면 그 지점을 누르고, <b>끌면</b> 그대로 스크롤·드래그, <b>길게 누르면</b> 롱프레스입니다. 모두 기기에 실제 터치로 들어갑니다.</p>
+    <p>· 머리말의 <b>⛶ 전체화면</b>을 누르면 화면이 꽉 차고, 전체화면에서도 <b>탭·드래그·롱프레스가 그대로 동작</b>합니다. 아래 막대의 <b>⤡</b>로 빠져나옵니다(⌨ 텍스트 입력, ◀ 뒤로, ⌂ 홈, ▣ 최근 앱, ↻ 동기화).</p>
+    <p>· 안드로이드 크롬은 <b>http(비보안) 주소에서 WebCodecs가 막힙니다</b>. 이때는 자동으로 <b>MSE(H.264)</b>로 재생합니다. <b>https</b>로 열면 네이티브 WebCodecs로 가장 빠릅니다: <code id="helpHttps">__HTTPS_URL__</code></p>
+    <p>· 화면은 <b>MJPEG</b>(adb screencap 반복)로 전송합니다. Waydroid 이미지에는 동작하는 H.264 인코더가 없어 라이브 H.264 스트림 대신 이 모드를 씁니다.</p>
+    <p>· 텍스트 입력: 영문·숫자는 <b>adb input text</b>로 전송됩니다. 한글은 scrcpy 제어 채널이 있을 때만 클립보드+PASTE로 전송됩니다(이 구성은 <code>VIDEO_STREAM=0</code>이라 영문만). 입력칸 위치에 커서를 둔 뒤 전송하세요.</p>
+    <p>· <b>새로고침(↻)</b>은 화면 스트림을 다시 연결해 화면을 즉시 맞춥니다.</p>
+    <p>· <b>PNG</b>는 현재 화면을 원본 해상도 PNG로 새 탭에 엽니다 (QR 확대 확인용).</p>
+    <p>· 접속 주소: <code>__HTTP_URL__</code> · <code id="helpHttps2">__HTTPS_URL__</code> (tailnet 전용)</p>
+    <button id="helpClose" style="width:100%;margin-top:6px">닫기</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var stage=document.getElementById('stage'), frame=document.getElementById('frame'),
+      canvas=document.getElementById('screen'), ctx=canvas.getContext('2d', {alpha:false}),
+      hud=document.getElementById('hud'), dot=document.getElementById('dot'),
+      stxt=document.getElementById('stxt'), focusEl=document.getElementById('focus'),
+      fpsEl=document.getElementById('fps'), latEl=document.getElementById('lat'),
+      devsizeEl=document.getElementById('devsize'), txt=document.getElementById('txt'),
+      toast=document.getElementById('toast'),
+      ph=document.getElementById('placeholder'), helpBox=document.getElementById('help'),
+      fsBtn=document.getElementById('fsBtn'), shotBtn=document.getElementById('shotBtn'),
+      fsbar=document.getElementById('fsbar'), fstxtrow=document.getElementById('fstxtrow'),
+      fstxt=document.getElementById('fstxt'), fsSend=document.getElementById('fsSend'),
+      fsKb=document.getElementById('fsKb'), fsRefresh=document.getElementById('fsRefresh'),
+      fsExitBtn=document.getElementById('fsExit'), httpsbar=document.getElementById('httpsbar'),
+      httpsMsg=document.getElementById('httpsMsg'), httpsOpen=document.getElementById('httpsOpen'),
+      httpsClose=document.getElementById('httpsClose'), wrapEl=document.getElementById('wrap');
+
+  var devW=720, devH=1248;
+  var ws=null, wsReady=false, wantConnect=true, retry=0;
+  var decoder=null, cfgBytes=null, cfgCodec=null, pendingKey=null, needKey=false, needKeySyncT=0;
+  var latest=null, drawn=0, decoded=0, decodedMark=0, decodedFps=0;
+  var ptsBase=null, minDiff=null, latMs=0, toastT=0, img=null, useFallback=false;
+  var lastStat=null;
+
+  // ---- MJPEG (fetch stream -> canvas) state: auto-reconnect on hide/stall/online ----
+  var mj={ctrl:null, gen:0, connected:false, frames:0, drawn:0, lastAt:0, lastDrawAt:0, fps:0, fpsT:0, fpsN:0,
+          reconnects:0, timer:0, decoding:false, pending:null, lastErr:''};
+  var MJPEG_W=720;
+  window.__mj=mj;
+
+  var hasVD=('VideoDecoder' in window);
+  var hasMSE=('MediaSource' in window);
+  var mode = 'mjpeg'; /* Waydroid: no H264 encoder, MJPEG default */
+  var httpsUrl='', httpsDismissed=false;
+
+  document.body.setAttribute('data-mode', mode);
+
+  function setMode(m){ mode=m; document.body.setAttribute('data-mode', m); updateHttpsBanner(); }
+  function showToast(m){ toast.textContent=m; toast.classList.add('show');
+    clearTimeout(toastT); toastT=setTimeout(function(){ toast.classList.remove('show'); },3200); }
+
+  function fit(){
+    var r=stage.getBoundingClientRect();
+    var cs=window.getComputedStyle ? getComputedStyle(stage) : null;
+    var pl=cs?parseFloat(cs.paddingLeft)||0:4, pr=cs?parseFloat(cs.paddingRight)||0:4;
+    var pt=cs?parseFloat(cs.paddingTop)||0:4, pb=cs?parseFloat(cs.paddingBottom)||0:4;
+    var availW=Math.max(60, r.width-pl-pr), availH=Math.max(60, r.height-pt-pb);
+    var w=availW, h=w*devH/devW;
+    if(h>availH){ h=availH; w=h*devW/devH; }
+    frame.style.width=Math.round(w)+'px';
+    frame.style.height=Math.round(h)+'px';
+  }
+
+  function setSize(w,h){
+    if(!w||!h) return;
+    if(w===devW&&h===devH&&canvas.width===w&&devsizeEl.textContent===w+'×'+h) return;
+    devW=w; devH=h; canvas.width=w; canvas.height=h;
+    devsizeEl.textContent=w+'×'+h; fit();
+  }
+
+  // ---------------- video: WebCodecs
+  function codecFromConfig(cfg){
+    try{
+      var i=-1;
+      for(var k=0;k+4<cfg.length;k++){ if(cfg[k]===0&&cfg[k+1]===0&&cfg[k+2]===0&&cfg[k+3]===1&&cfg[k+4]===0x67){i=k;break;} }
+      if(i>=0){ var p=cfg[i+5],c=cfg[i+6],l=cfg[i+7];
+        return 'avc1.'+('0'+p.toString(16)).slice(-2)+('0'+c.toString(16)).slice(-2)+('0'+l.toString(16)).slice(-2); }
+    }catch(e){}
+    return 'avc1.42E01E';
+  }
+
+  function closeDecoder(){
+    try{ if(decoder && decoder.state!=='closed') decoder.close(); }catch(e){}
+    decoder=null;
+  }
+
+  function ensureDecoder(){
+    if(decoder) return true;
+    if(mode!=='webcodecs' || !('VideoDecoder' in window)) return false;
+    var codec=cfgCodec||'avc1.42E01E';
+    try{
+      decoder=new VideoDecoder({
+        output:function(f){ decoded++; if(decodedMark===0) decodedMark=performance.now();
+          if(latest) latest.close();
+          latest=f;
+          var diff=Date.now()-(f.timestamp/1000);
+          if(minDiff===null || diff<minDiff) minDiff=diff;
+          latMs=Math.max(0, diff-minDiff);
+        },
+        error:function(e){ console.warn('decoder error', e); closeDecoder(); sync(); }
+      });
+      decoder.configure({codec:codec, optimizeForLatency:true, hardwareAcceleration:'prefer-software'});
+      needKey=true;
+      return true;
+    }catch(e){
+      console.warn('configure failed', e); closeDecoder();
+      try{
+        decoder=new VideoDecoder({output:function(f){ if(latest) latest.close(); latest=f; },
+                                  error:function(){ closeDecoder(); sync(); }});
+        decoder.configure({codec:codec, optimizeForLatency:true});
+        needKey=true;
+        return true;
+      }catch(e2){ closeDecoder(); return false; }
+    }
+  }
+
+  function fallbackFromWebCodecs(){
+    closeDecoder();
+    if(hasMSE && mode==='webcodecs'){
+      setMode('mse');
+      showToast('WebCodecs 디코더를 쓸 수 없어 MSE(H.264)로 전환했습니다');
+      if(cfgBytes) onMseConfig(cfgBytes);
+      sync();
+      return;
+    }
+    startFallback('이 브라우저에서는 고속 H.264 디코딩(WebCodecs·MSE)을 지원하지 않아 MJPEG(저속)로 전환했습니다');
+  }
+
+  // ---------------- video: MSE (fMP4) — works on http:// non-secure origins too
+  var mse={ms:null, sb:null, url:null, video:null, codec:null, avcC:null, cfgNals:null,
+           initPending:false, initDone:false, gotKey:false, lastPts:null,
+           lastDelta:33, nextDts:0, seq:1, pending:[], preInit:[], appendQ:[], flushT:0, syncT:0,
+           lastTrim:0, broken:false, seen:0, appends:0, updates:0, flushes:0};
+
+  function be16(v){ return new Uint8Array([(v>>8)&255, v&255]); }
+  function be32(v){ return new Uint8Array([(v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255]); }
+  function be64(v){ var hi=Math.floor(v/4294967296), lo=v>>>0; var o=new Uint8Array(8); o.set(be32(hi),0); o.set(be32(lo),4); return o; }
+  function strBytes(s){ var a=new Uint8Array(s.length); for(var i=0;i<s.length;i++) a[i]=s.charCodeAt(i)&255; return a; }
+  function toU8(x){ return x instanceof Uint8Array ? x : new Uint8Array(x); }
+  function concatBytes(arrs){
+    var n=0,i=0; for(i=0;i<arrs.length;i++) n+=toU8(arrs[i]).length;
+    var out=new Uint8Array(n), o=0;
+    for(i=0;i<arrs.length;i++){ var u=toU8(arrs[i]); out.set(u,o); o+=u.length; }
+    return out;
+  }
+  function box(type){
+    var parts=Array.prototype.slice.call(arguments,1), body=concatBytes(parts);
+    var out=new Uint8Array(8+body.length);
+    out.set(be32(out.length),0);
+    for(var i=0;i<4;i++) out[4+i]=type.charCodeAt(i);
+    out.set(body,8);
+    return out;
+  }
+  function fullbox(type,ver,flags){
+    var parts=Array.prototype.slice.call(arguments,3);
+    return box.apply(null,[type, new Uint8Array([ver,(flags>>>16)&255,(flags>>>8)&255,flags&255])].concat(parts));
+  }
+  function splitAnnexB(u8){
+    var n=u8.length, starts=[];
+    for(var i=0;i+3<=n;i++){
+      if(u8[i]===0 && u8[i+1]===0){
+        if(u8[i+2]===1){ starts.push([i,3]); i+=2; }
+        else if(i+4<=n && u8[i+2]===0 && u8[i+3]===1){ starts.push([i,4]); i+=3; }
+      }
+    }
+    var out=[];
+    for(var k=0;k<starts.length;k++){
+      var s=starts[k][0]+starts[k][1];
+      var e=(k+1<starts.length)?starts[k+1][0]:n;
+      if(e>s) out.push(u8.subarray(s,e));
+    }
+    return out;
+  }
+  function hex2(v){ return ('0'+v.toString(16)).slice(-2); }
+  function parseAvcConfig(cfg){
+    try{
+      var nals=splitAnnexB(cfg), sps=null, pps=null;
+      for(var i=0;i<nals.length;i++){
+        var t=nals[i][0]&0x1f;
+        if(t===7 && !sps) sps=nals[i];
+        else if(t===8 && !pps) pps=nals[i];
+      }
+      if(!sps || !pps || sps.length<4) return null;
+      var avcC=concatBytes([
+        new Uint8Array([1, sps[1], sps[2], sps[3], 0xFF, 0xE1]),
+        be16(sps.length), sps,
+        new Uint8Array([1]), be16(pps.length), pps
+      ]);
+      return {sps:sps, pps:pps, avcC:avcC, codec:'avc1.'+hex2(sps[1])+hex2(sps[2])+hex2(sps[3]),
+              nals:[sps, pps]};
+    }catch(e){ return null; }
+  }
+  function buildInitSegment(avcC, w, h){
+    var ftyp=box('ftyp', strBytes('isom'), be32(512), strBytes('isom'), strBytes('iso6'),
+                 strBytes('avc1'), strBytes('mp41'));
+    var mvhd=fullbox('mvhd',0,0, concatBytes([
+      be32(0), be32(0), be32(1000), be32(0),
+      be32(0x00010000), be16(0x0100), new Uint8Array(10),
+      be32(0x00010000), be32(0), be32(0), be32(0), be32(0x00010000), be32(0), be32(0), be32(0), be32(0x40000000),
+      new Uint8Array(24), be32(2)]));
+    var tkhd=fullbox('tkhd',0,7, concatBytes([
+      be32(0), be32(0), be32(1), be32(0), be32(0),
+      new Uint8Array(8), be16(0), be16(0), be16(0), be16(0),
+      be32(0x00010000), be32(0), be32(0), be32(0), be32(0x00010000), be32(0), be32(0), be32(0), be32(0x40000000),
+      be32(Math.round(w*65536)), be32(Math.round(h*65536))]));
+    var mdhd=fullbox('mdhd',0,0, concatBytes([
+      be32(0), be32(0), be32(1000), be32(0), be16(0x55C4), be16(0)]));
+    var hdlr=fullbox('hdlr',0,0, concatBytes([
+      be32(0), strBytes('vide'), new Uint8Array(12), strBytes('VideoHandler'), new Uint8Array([0])]));
+    var vmhd=fullbox('vmhd',0,1, concatBytes([be16(0), be16(0), be16(0), be16(0)]));
+    var url=fullbox('url ',0,1, new Uint8Array(0));
+    var dref=fullbox('dref',0,0, concatBytes([be32(1), url]));
+    var dinf=box('dinf', dref);
+    var avcCbox=box('avcC', avcC);
+    var avc1=box('avc1', concatBytes([
+      new Uint8Array(6), be16(1), be16(0), be16(0), new Uint8Array(12),
+      be16(w), be16(h), be32(0x00480000), be32(0x00480000), be32(0), be16(1),
+      new Uint8Array(32), be16(0x0018), be16(0xFFFF), avcCbox]));
+    var stsd=fullbox('stsd',0,0, concatBytes([be32(1), avc1]));
+    var stts=fullbox('stts',0,0, be32(0));
+    var stsc=fullbox('stsc',0,0, be32(0));
+    var stsz=fullbox('stsz',0,0, concatBytes([be32(0), be32(0)]));
+    var stco=fullbox('stco',0,0, be32(0));
+    var stbl=box('stbl', stsd, stts, stsc, stsz, stco);
+    var minf=box('minf', vmhd, dinf, stbl);
+    var mdia=box('mdia', mdhd, hdlr, minf);
+    var trak=box('trak', tkhd, mdia);
+    var trex=fullbox('trex',0,0, concatBytes([be32(1), be32(1), be32(0), be32(0), be32(0)]));
+    var mvex=box('mvex', trex);
+    var moov=box('moov', mvhd, trak, mvex);
+    return concatBytes([ftyp, moov]);
+  }
+  function toLengthPrefixed(payload, cfgNals, key){
+    var nals=splitAnnexB(payload), hasSPS=false, i;
+    for(i=0;i<nals.length;i++){ if((nals[i][0]&0x1f)===7){ hasSPS=true; break; } }
+    var parts=[];
+    function push(n){ parts.push(be32(n.length), n); }
+    if(key && cfgNals && !hasSPS){ for(i=0;i<cfgNals.length;i++) push(cfgNals[i]); }
+    for(i=0;i<nals.length;i++){ if(nals[i].length) push(nals[i]); }
+    return concatBytes(parts);
+  }
+  function buildSegment(samples, baseDts, seq){
+    var entries=[], mdatParts=[], i, n=samples.length;
+    for(i=0;i<n;i++){
+      entries.push(be32(samples[i].dur), be32(samples[i].data.length),
+                   be32(samples[i].key ? 0x02000000 : 0x01010000));
+      mdatParts.push(samples[i].data);
+    }
+    var tfhd=fullbox('tfhd',0,0x020000, be32(1));
+    var tfdt=fullbox('tfdt',1,0, be64(baseDts));
+    var mfhd=fullbox('mfhd',0,0, be32(seq));
+    function makeMoof(offset){
+      var trun=fullbox('trun',0,0x000001|0x000100|0x000200|0x000400,
+                       concatBytes([be32(n), be32(offset)].concat(entries)));
+      var traf=box('traf', tfhd, tfdt, trun);
+      return box('moof', mfhd, traf);
+    }
+    var moof0=makeMoof(0);
+    var moof=makeMoof(moof0.length + 8);
+    var mdat=box.apply(null, ['mdat'].concat(mdatParts));
+    return concatBytes([moof, mdat]);
+  }
+
+  function ensureMseVideo(){
+    if(mse.video) return mse.video;
+    var v=document.createElement('video');
+    v.id='msevid'; v.muted=true; v.defaultMuted=true; v.playsInline=true;
+    v.setAttribute('playsinline',''); v.setAttribute('muted',''); v.setAttribute('autoplay','');
+    v.preload='auto';
+    v.style.cssText='position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    frame.appendChild(v);
+    mse.video=v;
+    return v;
+  }
+  function teardownMse(){
+    if(mse.flushT){ clearTimeout(mse.flushT); mse.flushT=0; }
+    if(mse.syncT){ clearTimeout(mse.syncT); mse.syncT=0; }
+    mse.pending=[]; mse.preInit=[]; mse.appendQ=[];
+    mse.gotKey=false; mse.lastPts=null; mse.lastDelta=33; mse.nextDts=0; mse.seq=1;
+    mse.lastTrim=0; mse.trimDone=false; mse.seen=0; mse.flushes=0; mse.appends=0; mse.updates=0;
+    mse.initPending=false; mse.initDone=false; mse.sb=null; mse.lastTrim=0;
+    if(mse.ms){ try{ if(mse.ms.readyState==='open') mse.ms.endOfStream(); }catch(e){} }
+    if(mse.video){ try{ mse.video.removeAttribute('src'); mse.video.load(); }catch(e){} }
+    if(mse.url){ try{ URL.revokeObjectURL(mse.url); }catch(e){} }
+    mse.ms=null; mse.url=null; mse.codec=null; mse.avcC=null; mse.cfgNals=null;
+  }
+  function onMseConfig(cfg){
+    var pc=parseAvcConfig(cfg);
+    if(!pc){ startFallback('SPS/PPS 파싱에 실패해 MJPEG로 전환했습니다'); return; }
+    if(mse.codec===pc.codec && mse.ms && mse.ms.readyState!=='closed' && !mse.broken){
+      mse.cfgNals=pc.nals; mse.avcC=pc.avcC; return;
+    }
+    startMse(pc);
+  }
+  function startMse(pc){
+    if(!hasMSE || !MediaSource.isTypeSupported('video/mp4; codecs="'+pc.codec+'"')){
+      startFallback('이 브라우저는 H.264 재생을 지원하지 않아 MJPEG(저속)로 전환했습니다');
+      return;
+    }
+    teardownMse();
+    var v=ensureMseVideo();
+    mse.codec=pc.codec; mse.avcC=pc.avcC; mse.cfgNals=pc.nals; mse.broken=false;
+    var ms=new MediaSource();
+    mse.ms=ms; mse.url=URL.createObjectURL(ms);
+    ms.addEventListener('sourceopen', function(){ if(mse.ms===ms) onMseOpen(); }, {once:true});
+    v.src=mse.url;
+    try{ var pr=v.play(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){}
+  }
+  function onMseOpen(){
+    if(!mse.ms || mode!=='mse') return;
+    var sb=null;
+    try{ sb=mse.ms.addSourceBuffer('video/mp4; codecs="'+mse.codec+'"'); }
+    catch(e){ console.warn('addSourceBuffer failed', e); mseBrokenToMjpeg(); return; }
+    try{ sb.mode='segments'; }catch(e){}
+    sb.addEventListener('updateend', onSbUpdateEnd);
+    sb.addEventListener('error', function(){ mseBrokenToMjpeg(); });
+    mse.sb=sb;
+    try{
+      var init=buildInitSegment(mse.avcC, devW, devH);
+      mse.initPending=true;
+      sb.appendBuffer(init);
+    }catch(e){ console.warn('init append failed', e); mseBrokenToMjpeg(); }
+  }
+  function onSbUpdateEnd(){
+    if(!mse.sb) return;
+    mse.updates++;
+    if(mse.initPending){
+      mse.initPending=false; mse.initDone=true;
+      var pre=mse.preInit; mse.preInit=[];
+      for(var i=0;i<pre.length;i++) processMseFrame(pre[i].flags, pre[i].pts, pre[i].data);
+    }
+    pumpMseAppend();
+    syncLiveEdge();
+  }
+  function mseFrame(flags, pts, payload){
+    if(mode!=='mse' || mse.broken || !mse.cfgNals) return;
+    mse.seen++;
+    if(!mse.initDone){
+      if(mse.preInit.length<90) mse.preInit.push({flags:flags, pts:pts, data:payload});
+      return;
+    }
+    if(!mse.gotKey && !(flags&1) && !mse.syncT){
+      mse.syncT=setTimeout(function(){ mse.syncT=0; if(mode==='mse' && !mse.gotKey) sync(); }, 1200);
+    }
+    processMseFrame(flags, pts, payload);
+  }
+  function processMseFrame(flags, pts, payload){
+    var key=(flags&1)!==0;
+    if(!mse.gotKey){ if(!key) return; mse.gotKey=true; }
+    if(mse.lastPts!==null && pts < mse.lastPts){
+      startMse({codec:mse.codec, avcC:mse.avcC, nals:mse.cfgNals});
+      return;
+    }
+    if(mse.lastPts!==null){
+      var d=pts-mse.lastPts;
+      if(d>0) mse.lastDelta=Math.max(10, Math.min(200, d));
+    }
+    mse.lastPts=pts;
+    var sample=toLengthPrefixed(payload, mse.cfgNals, key);
+    if(!sample.length) return;
+    // Continuous timeline: Chromium MSE discards delta fragments that start after a
+    // timestamp gap, so every sample continues exactly where the previous one ended.
+    var dur=mse.lastDelta;
+    var dts=mse.nextDts;
+    mse.nextDts=dts+dur;
+    mse.pending.push({dts:dts, dur:dur, key:key, data:sample});
+    if(mse.pending.length>=8) flushMse();
+    else if(!mse.flushT) mse.flushT=setTimeout(function(){ mse.flushT=0; flushMse(); }, 45);
+  }
+  function flushMse(){
+    mse.flushT=0;
+    if(!mse.pending.length || !mse.sb || mse.initPending) return;
+    var arr=mse.pending; mse.pending=[];
+    mse.appendQ.push(buildSegment(arr, arr[0].dts, mse.seq++));
+    mse.flushes++;
+    if(mse.appendQ.length>90) mse.appendQ.shift();
+    pumpMseAppend();
+  }
+  function pumpMseAppend(){
+    var sb=mse.sb;
+    if(!sb || sb.updating || mse.initPending) return;
+    if(!mse.appendQ.length){ syncLiveEdge(); return; }
+    try{
+      var b=sb.buffered, now=Date.now();
+      if(b.length && !mse.trimDone){
+        var st=b.start(0), en=b.end(b.length-1);
+        if(en-st>20 && now-(mse.lastTrim||0)>1500){
+          // Chromium MSE needs a fresh keyframe after remove(): request an encoder
+          // reset (new session + config + keyframe) instead of trimming in place.
+          mse.lastTrim=now; mse.trimDone=true;
+          sync();
+          return;
+        }
+      }
+    }catch(e){}
+    var seg=mse.appendQ.shift();
+    try{ mse.appends++; sb.appendBuffer(seg); }
+    catch(e){
+      if(e && (e.name==='QuotaExceededError' || e.code===22)){
+        mse.trimDone=true; sync();
+      } else { console.warn('appendBuffer failed', e); }
+    }
+  }
+  function syncLiveEdge(){
+    var v=mse.video, sb=mse.sb;
+    if(!v || !sb) return;
+    try{
+      var b=sb.buffered;
+      if(!b.length){
+        if(!v.paused){ try{ v.pause(); }catch(e){} }
+        return;
+      }
+      var st=b.start(0), en=b.end(b.length-1), ct=v.currentTime;
+      if(ct<st || ct>en+0.01 || (en-ct)>0.45){
+        try{ v.currentTime=Math.max(st, en-0.12); }catch(e){}
+      } else if(ct>=en-0.03){
+        if(!v.paused){ try{ v.pause(); }catch(e){} }
+        return;
+      }
+      if(v.paused){ try{ var pr=v.play(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){} }
+    }catch(e){}
+  }
+  function mseBrokenToMjpeg(){
+    mse.broken=true;
+    startFallback('MSE(H.264) 재생에 실패해 MJPEG(저속)로 전환했습니다');
+  }
+  window.__rdDebug=function(){
+    var buf=[];
+    try{ var b=mse.sb?mse.sb.buffered:null; if(b) for(var i=0;i<b.length;i++) buf.push([+b.start(i).toFixed(2), +b.end(i).toFixed(2)]); }catch(e){}
+    return {mode:mode, initDone:mse.initDone, initPending:mse.initPending, gotKey:mse.gotKey,
+            pending:mse.pending.length, preInit:mse.preInit.length, appendQ:mse.appendQ.length,
+            updating:mse.sb?mse.sb.updating:null, seq:mse.seq, lastPts:mse.lastPts,
+            nextDts:mse.nextDts, seen:mse.seen, flushes:mse.flushes, appends:mse.appends,
+            updates:mse.updates, buffered:buf, vct:mse.video?mse.video.currentTime:-1};
+  };
+
+  // ---------------- video: MJPEG (fetch stream -> canvas, auto-reconnect)
+  function isHidden(){ return document.visibilityState==='hidden'; }
+  function mjpegStop(){
+    if(mj.ctrl){ try{ mj.ctrl.abort(); }catch(e){} mj.ctrl=null; }
+    mj.connected=false;
+  }
+  function mjpegSchedule(delay){
+    clearTimeout(mj.timer);
+    if(mode!=='mjpeg' || !useFallback || isHidden()) return;
+    mj.timer=setTimeout(function(){ if(mode==='mjpeg' && useFallback && !isHidden()) mjpegConnect(); }, delay||800);
+  }
+  function startFallback(msg){
+    if(useFallback) return;
+    useFallback=true;
+    if(mode!=='mjpeg'){ closeDecoder(); teardownMse(); setMode('mjpeg'); }
+    if(img && img.parentNode) img.parentNode.removeChild(img);
+    var old=document.getElementById('screenimg'); if(old && old.parentNode) old.parentNode.removeChild(old);
+    img=null;
+    canvas.style.display='block';
+    mjpegConnect();
+    if(msg) showToast(msg);
+  }
+  function mjpegConnect(){
+    mjpegStop();
+    clearTimeout(mj.timer);
+    if(mode!=='mjpeg' || isHidden()) return;
+    var gen=++mj.gen;
+    mj.reconnects++;
+    var ctrl=null;
+    try{ ctrl=new AbortController(); }catch(e){}
+    mj.ctrl=ctrl;
+    mj.lastAt=Date.now();
+    var url='/mjpeg?w='+MJPEG_W+'&t='+Date.now();
+    var opt={cache:'no-store', credentials:'same-origin'};
+    if(ctrl) opt.signal=ctrl.signal;
+    fetch(url, opt).then(function(res){
+      if(gen!==mj.gen) return;
+      if(!res.ok || !res.body || !res.body.getReader) throw new Error('HTTP '+res.status);
+      mj.connected=true; mj.lastErr=''; mj.lastAt=Date.now();
+      var reader=res.body.getReader();
+      var buf=new Uint8Array(0);
+      function pump(){
+        return reader.read().then(function(r){
+          if(gen!==mj.gen){ try{ reader.cancel(); }catch(e){} return; }
+          if(r.done) throw new Error('stream ended');
+          if(r.value && r.value.length){
+            buf=mjpegParse(buf, r.value);
+            mj.lastAt=Date.now();
+          }
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function(e){
+      if(gen!==mj.gen) return;
+      mj.connected=false;
+      mj.lastErr=(e && e.message) || String(e);
+      if(!isHidden()) mjpegSchedule(800);
+    });
+  }
+  function mjpegFind(buf, pat, from){
+    for(var i=from||0; i+pat.length<=buf.length; i++){
+      var ok=true;
+      for(var j=0;j<pat.length;j++){ if(buf[i+j]!==pat.charCodeAt(j)){ ok=false; break; } }
+      if(ok) return i;
+    }
+    return -1;
+  }
+  function mjpegParse(buf, chunk){
+    if(chunk && chunk.length){
+      var out=new Uint8Array(buf.length+chunk.length);
+      out.set(buf,0); out.set(chunk,buf.length); buf=out;
+    }
+    while(true){
+      var hEnd=-1;
+      for(var i=0;i+3<buf.length && i<600;i++){
+        if(buf[i]===13 && buf[i+1]===10 && buf[i+2]===13 && buf[i+3]===10){ hEnd=i; break; }
+      }
+      if(hEnd<0){
+        if(buf.length>4096) buf=buf.subarray(buf.length-16);
+        break;
+      }
+      var head='';
+      for(var j=0;j<hEnd;j++) head+=String.fromCharCode(buf[j]);
+      var m=/Content-Length:\s*(\d+)/i.exec(head);
+      if(!m){
+        var nb=mjpegFind(buf, '--frame', 1);
+        if(nb<0){ buf=buf.subarray(hEnd+4); continue; }
+        buf=buf.subarray(nb); continue;
+      }
+      var len=parseInt(m[1],10), start=hEnd+4;
+      if(buf.length < start+len) break;
+      mjpegFrame(buf.subarray(start, start+len));
+      buf=buf.subarray(start+len);
+      var nx=mjpegFind(buf, '--frame', 0);
+      if(nx>0) buf=buf.subarray(nx);
+    }
+    return buf;
+  }
+  function mjpegFrame(bytes){
+    mj.frames++;
+    var now=Date.now();
+    if(!mj.fpsT){ mj.fpsT=now; mj.fpsN=0; }
+    mj.fpsN++;
+    if(now-mj.fpsT>=1000){ mj.fps=mj.fpsN*1000/(now-mj.fpsT); mj.fpsT=now; mj.fpsN=0; }
+    mj.pending=bytes;
+    if(!mj.decoding) mjpegDecodeLoop();
+  }
+  function mjpegDecodeLoop(){
+    if(!mj.pending){ mj.decoding=false; return; }
+    mj.decoding=true;
+    var b=mj.pending; mj.pending=null;
+    var blob=new Blob([b],{type:'image/jpeg'});
+    if(window.createImageBitmap){
+      createImageBitmap(blob).then(function(bmp){ mjpegDraw(bmp); mjpegDecodeLoop(); })
+        .catch(function(){ mjpegDecodeLoop(); });
+    } else {
+      var u=URL.createObjectURL(blob), im=new Image();
+      im.onload=function(){ mjpegDraw(im); URL.revokeObjectURL(u); mjpegDecodeLoop(); };
+      im.onerror=function(){ URL.revokeObjectURL(u); mjpegDecodeLoop(); };
+      im.src=u;
+    }
+  }
+  function mjpegDraw(bmp){
+    var w=bmp.width||bmp.naturalWidth, h=bmp.height||bmp.naturalHeight;
+    if(w && h){
+      if(canvas.width!==w || canvas.height!==h){ canvas.width=w; canvas.height=h; }
+      if(devW!==w || devH!==h){ devW=w; devH=h; if(devsizeEl) devsizeEl.textContent=w+'×'+h; fit(); }
+      try{ ctx.drawImage(bmp,0,0,canvas.width,canvas.height); mj.drawn++; }catch(e){}
+    }
+    if(bmp.close){ try{ bmp.close(); }catch(e){} }
+    mj.lastDrawAt=Date.now();
+    if(ph && ph.style.display!=='none') ph.style.display='none';
+  }
+  function mjpegWatchdog(){
+    if(mode!=='mjpeg' || !useFallback || isHidden()) return;
+    var now=Date.now();
+    if(!mj.connected || now-mj.lastAt>6000){ mjpegConnect(); return; }
+    if(mj.lastDrawAt && now-mj.lastDrawAt>10000){ mj.decoding=false; mj.pending=null; mjpegConnect(); }
+  }
+
+  // ---------------- video dispatch
+  var framesSeen=0; function noFrameFallback(){ var f0=framesSeen; setTimeout(function(){ if(framesSeen===f0 && !useFallback) startFallback('H.264 스트림이 없어 MJPEG로 전환했습니다'); }, 4000); }
+  function handleBinary(buf){ framesSeen++;
+    var u8=new Uint8Array(buf);
+    if(u8.length<2) return;
+    var type=u8[0];
+    if(type===2){                       // SPS/PPS
+      cfgBytes=u8.slice(1);
+      if(mode==='webcodecs'){
+        var c=codecFromConfig(cfgBytes);
+        if(c!==cfgCodec){ cfgCodec=c; closeDecoder(); }
+        if(!ensureDecoder()) fallbackFromWebCodecs();
+      } else if(mode==='mse'){
+        onMseConfig(cfgBytes);
+      }
+      return;
+    }
+    if(type===1){                       // media packet
+      var flags=u8[1];
+      var pts=(u8[2]<<24|u8[3]<<16|u8[4]<<8|u8[5])>>>0;
+      var data=u8.subarray(6);
+      if(mode==='webcodecs'){
+        if(!ensureDecoder()){ fallbackFromWebCodecs(); return; }
+        var key=(flags&1)!==0;
+        if(needKey){
+          if(!key){
+            if(!needKeySyncT){ needKeySyncT=setTimeout(function(){ needKeySyncT=0; if(needKey) sync(); }, 900); }
+            return;
+          }
+          needKey=false;
+          if(needKeySyncT){ clearTimeout(needKeySyncT); needKeySyncT=0; }
+        }
+        var payload=data;
+        if(key && cfgBytes){
+          var merged=new Uint8Array(cfgBytes.length+data.length);
+          merged.set(cfgBytes,0); merged.set(data,cfgBytes.length); payload=merged;
+        }
+        try{
+          decoder.decode(new EncodedVideoChunk({type:key?'key':'delta',
+            timestamp:pts*1000, data:payload}));
+        }catch(e){ console.warn('decode error', e); closeDecoder(); sync(); }
+      } else if(mode==='mse'){
+        mseFrame(flags, pts, data);
+      }
+    }
+  }
+
+  function drawLoop(){
+    if(mode==='webcodecs'){
+      if(latest){
+        try{ ctx.drawImage(latest,0,0,canvas.width,canvas.height); drawn++; }catch(e){}
+        latest.close(); latest=null;
+      }
+    } else if(mode==='mse'){
+      var v=mse.video;
+      if(v && v.readyState>=2 && v.videoWidth>0){
+        try{ ctx.drawImage(v,0,0,canvas.width,canvas.height); drawn++; }catch(e){}
+      }
+    }
+    requestAnimationFrame(drawLoop);
+  }
+
+  // ---------------- websocket
+  function send(obj){ if(ws && ws.readyState===1) { try{ ws.send(JSON.stringify(obj)); return true; }catch(e){} } return false; }
+  function connect(){
+    if(!wantConnect) return;
+    var url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws';
+    try{ ws=new WebSocket(url); }catch(e){ scheduleRetry(); return; }
+    ws.binaryType='arraybuffer';
+    ws.onopen=function(){ wsReady=true; retry=0; send({t:'hello'}); setDot('on'); noFrameFallback();
+      stxt.textContent='연결됨'; ph.style.display='none'; };
+    ws.onclose=function(){ wsReady=false; setDot('off'); stxt.textContent='연결 끊김 — 재시도';
+      ph.style.display='none'; resetVideoPipeline(); scheduleRetry(); };
+    ws.onerror=function(){};
+    ws.onmessage=function(ev){
+      if(typeof ev.data==='string'){
+        var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
+        if(m.t==='info'){ if(m.w&&m.h) setSize(m.w,m.h); }
+        else if(m.t==='session'){ setSize(m.w,m.h); minDiff=null; latMs=0; resetVideoPipeline(); }
+        else if(m.t==='toast'){ showToast(m.msg||''); }
+        else if(m.t==='pong'){ /* rtt hook */ }
+      } else { handleBinary(ev.data); }
+    };
+  }
+  function resetVideoPipeline(){
+    closeDecoder(); cfgCodec=null; cfgBytes=null; minDiff=null; needKey=false;
+    if(needKeySyncT){ clearTimeout(needKeySyncT); needKeySyncT=0; }
+    if(mode==='mse') teardownMse();
+  }
+  function scheduleRetry(){
+    if(!wantConnect) return;
+    retry=Math.min(8000, 500*Math.pow(1.6,retry));
+    setTimeout(connect, retry);
+  }
+  function setDot(cls){ dot.className='dot '+cls; }
+  function sync(){ if(mode==='mjpeg' && useFallback) mjpegConnect(); send({t:'sync'}); }
+
+  // ---------------- input
+  function toDev(cx,cy){
+    var r=frame.getBoundingClientRect();
+    var nx=(cx-r.left)/r.width, ny=(cy-r.top)/r.height;
+    nx=Math.min(1,Math.max(0,nx)); ny=Math.min(1,Math.max(0,ny));
+    return [Math.round(nx*devW), Math.round(ny*devH)];
+  }
+  function local(cx,cy){ var r=frame.getBoundingClientRect(); return [cx-r.left, cy-r.top]; }
+  function el(n,cls){ var d=document.createElement('div'); d.className=cls;
+    d.style.left=n[0]+'px'; d.style.top=n[1]+'px'; hud.appendChild(d); return d; }
+  function ring(n){ var d=el(n,'ring'); setTimeout(function(){ if(d.parentNode) d.remove(); },480); }
+
+  var p=null, lastMove=0, hudDot=null;
+  frame.addEventListener('pointerdown', function(e){
+    if(e.pointerType==='mouse' && e.button!==0) return;
+    try{ frame.setPointerCapture(e.pointerId); }catch(err){}
+    var l=local(e.clientX,e.clientY), d=toDev(e.clientX,e.clientY);
+    p={id:e.pointerId, t:Date.now(), l:l, moved:false, x:d[0], y:d[1]};
+    send({t:'touch', a:'down', x:d[0], y:d[1]});
+    lastMove=0; hudDot=null;
+    e.preventDefault();
+  }, {passive:false});
+
+  frame.addEventListener('pointermove', function(e){
+    if(!p || e.pointerId!==p.id) return;
+    var l=local(e.clientX,e.clientY), d=toDev(e.clientX,e.clientY);
+    var dx=l[0]-p.l[0], dy=l[1]-p.l[1];
+    if(Math.sqrt(dx*dx+dy*dy)>6) p.moved=true;
+    if(p.moved){
+      if(!hudDot){ hudDot=el(p.l,'sd'); }
+      hudDot.style.left=l[0]+'px'; hudDot.style.top=l[1]+'px';
+      var now=performance.now();
+      if(now-lastMove>=16){ lastMove=now; send({t:'touch', a:'move', x:d[0], y:d[1]}); }
+      else { p.pending=[d[0],d[1]]; }
+    }
+    p.x=d[0]; p.y=d[1];
+    e.preventDefault();
+  }, {passive:false});
+
+  frame.addEventListener('pointerup', function(e){
+    if(!p || e.pointerId!==p.id) return;
+    var d=toDev(e.clientX,e.clientY), l=local(e.clientX,e.clientY);
+    if(p.moved && p.pending) send({t:'touch', a:'move', x:p.pending[0], y:p.pending[1]});
+    send({t:'touch', a:'up', x:d[0], y:d[1]});
+    ring(l);
+    if(hudDot && hudDot.parentNode) hudDot.remove();
+    hudDot=null; p=null;
+    e.preventDefault();
+  }, {passive:false});
+
+  frame.addEventListener('pointercancel', function(){
+    if(p) send({t:'touch', a:'cancel', x:p.x, y:p.y});
+    if(hudDot && hudDot.parentNode) hudDot.remove();
+    hudDot=null; p=null;
+  });
+
+  frame.addEventListener('wheel', function(e){
+    var d=toDev(e.clientX,e.clientY);
+    send({t:'scroll', x:d[0], y:d[1], dx:Math.sign(e.deltaX)*-2, dy:Math.sign(e.deltaY)*2});
+    e.preventDefault();
+  }, {passive:false});
+
+  // ---------------- fullscreen (requestFullscreen + CSS overlay fallback)
+  var fsActive=false, fsPseudo=false;
+  function fsApply(on){
+    fsActive=!!on;
+    document.body.classList.toggle('fsmode', fsActive);
+    if(!fsActive) document.body.classList.remove('fstxt');
+    fsBtn.textContent = fsActive ? '⤡' : '⛶';
+    fsBtn.setAttribute('aria-pressed', fsActive ? 'true' : 'false');
+    requestAnimationFrame(fit); setTimeout(fit, 60); setTimeout(fit, 260);
+  }
+  function fsEnterPseudo(){
+    if(fsActive) return;
+    fsPseudo=true; fsApply(true);
+    try{ history.pushState({rd_fs:1}, ''); }catch(e){}
+    showToast('전체화면 — 화면을 탭/드래그하면 기기에 전달됩니다');
+  }
+  function fsEnter(){
+    if(fsActive) return;
+    var p=null;
+    try{
+      if(wrapEl.requestFullscreen) p=wrapEl.requestFullscreen({navigationUI:'hide'});
+      else if(wrapEl.webkitRequestFullscreen) wrapEl.webkitRequestFullscreen();
+      else { fsEnterPseudo(); return; }
+    }catch(e){ fsEnterPseudo(); return; }
+    if(p && typeof p.then==='function'){
+      p.then(function(){
+        setTimeout(function(){
+          if(!document.fullscreenElement && !document.webkitFullscreenElement && !fsActive) fsEnterPseudo();
+        }, 250);
+      }).catch(function(){ fsEnterPseudo(); });
+    }
+  }
+  function fsExit(){
+    if(document.fullscreenElement || document.webkitFullscreenElement){
+      try{
+        var p=(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);
+        if(p && typeof p.catch==='function'){ p.catch(function(){ fsPseudo=false; fsApply(false); }); }
+      }catch(e){ fsApply(false); }
+    }
+    if(fsPseudo){
+      fsPseudo=false; fsApply(false);
+      if(history.state && history.state.rd_fs){ try{ history.back(); }catch(e){} }
+      return;
+    }
+    if(!document.fullscreenElement && !document.webkitFullscreenElement) fsApply(false);
+  }
+  function fsToggle(){ if(fsActive) fsExit(); else fsEnter(); }
+  document.addEventListener('fullscreenchange', function(){
+    if(document.fullscreenElement===wrapEl || document.webkitFullscreenElement===wrapEl){
+      fsPseudo=false; fsApply(true);
+      showToast('전체화면 — 화면을 탭/드래그하면 기기에 전달됩니다');
+    } else if(!fsPseudo){ fsApply(false); }
+    fit();
+  });
+  document.addEventListener('fullscreenerror', function(){ fsEnterPseudo(); });
+  window.addEventListener('popstate', function(){ if(fsPseudo){ fsPseudo=false; fsApply(false); } });
+  fsBtn.addEventListener('click', fsToggle);
+  fsExitBtn.addEventListener('click', fsExit);
+  fsKb.addEventListener('click', function(){
+    document.body.classList.toggle('fstxt');
+    if(document.body.classList.contains('fstxt')){ try{ fstxt.focus(); }catch(e){} }
+    requestAnimationFrame(fit); setTimeout(fit, 80);
+  });
+  fsRefresh.addEventListener('click', function(){ sync(); showToast('화면 동기화'); });
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape' && fsActive){ fsExit(); }
+  });
+
+  // ---------------- buttons
+  document.querySelectorAll('[data-key]').forEach(function(b){
+    b.addEventListener('click', function(){ send({t:'key', k:b.getAttribute('data-key')}); });
+  });
+  document.getElementById('syncBtn').addEventListener('click', function(){
+    sync(); showToast('화면 동기화'); });
+  shotBtn.addEventListener('click', function(){
+    window.open('/frame.png?t='+Date.now(),'_blank'); });
+  document.getElementById('helpBtn').addEventListener('click', function(){ helpBox.classList.add('on'); });
+  document.getElementById('helpClose').addEventListener('click', function(){ helpBox.classList.remove('on'); });
+  helpBox.addEventListener('click', function(e){ if(e.target===helpBox) helpBox.classList.remove('on'); });
+  document.getElementById('sendBtn').addEventListener('click', sendText);
+  txt.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); sendText(); } });
+  function sendText(){
+    var v=txt.value; if(!v){ showToast('보낼 텍스트가 없습니다'); return; }
+    if(send({t:'text', s:v})){ txt.value=''; }
+    else showToast('연결이 끊겨 전송하지 못했습니다');
+  }
+  fsSend.addEventListener('click', sendFsText);
+  fstxt.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); sendFsText(); } });
+  function sendFsText(){
+    var v=fstxt.value; if(!v){ showToast('보낼 텍스트가 없습니다'); return; }
+    if(send({t:'text', s:v})){ fstxt.value=''; }
+    else showToast('연결이 끊겨 전송하지 못했습니다');
+  }
+  httpsClose.addEventListener('click', function(){ httpsDismissed=true; httpsbar.classList.remove('on'); });
+
+  // ---------------- https banner (insecure context)
+  function updateHttpsBanner(){
+    if(window.isSecureContext !== false || !httpsUrl || httpsDismissed){ httpsbar.classList.remove('on'); return; }
+    var why;
+    if(mode==='mse') why='지금은 http(비보안) 접속이라 WebCodecs 대신 <b>MSE(H.264)</b>로 재생 중입니다.';
+    else if(mode==='mjpeg') why='지금은 http(비보안) 접속이라 고속 디코더를 쓸 수 없어 <b>MJPEG(저속)</b>로 재생 중입니다.';
+    else why='지금은 http(비보안) 접속입니다.';
+    httpsMsg.innerHTML = why + ' HTTPS로 열면 WebCodecs로 더 빠르게 동작합니다.';
+    httpsOpen.href = httpsUrl;
+    var hh=document.getElementById('helpHttps'); if(hh) hh.textContent=httpsUrl;
+    var hh2=document.getElementById('helpHttps2'); if(hh2) hh2.textContent=httpsUrl;
+    httpsbar.classList.add('on');
+  }
+
+  // ---------------- status poll
+  function poll(){
+    fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
+      lastStat=s;
+      if(s.https_url && s.https_url!==httpsUrl){ httpsUrl=s.https_url; updateHttpsBanner(); }
+      var on=!!s.connected;
+      if(on){ setDot('on'); stxt.textContent='연결됨'; }
+      else { setDot(wsReady?'warn':'off'); stxt.textContent=s.error?('대기: '+s.error.slice(0,28)):'기기 대기 중'; }
+      if(mode==='mjpeg' && useFallback && !mj.connected){ setDot('warn'); stxt.textContent='화면 재연결 중…'; }
+      if(s.width && s.height) setSize(s.width,s.height);
+      if(!useFallback){ ph.style.display=(on||drawn>0)?'none':'block'; if(!on&&!drawn) ph.textContent='스트림 시작 중…'; }
+      var parts=(s.focus||'').split('/'), app=parts[0]||'', act=parts[1]||'';
+      var leaf=act?act.split('.').pop():'';
+      focusEl.textContent=(app&&leaf)?(app+' · '+leaf):(s.focus||'');
+      focusEl.title=s.focus||'';
+    }).catch(function(){
+      if(wsReady!==true){ setDot('off'); stxt.textContent='서버 응답 없음'; }
+    });
+  }
+  function stats(){
+    var now=performance.now();
+    if(decodedMark){ decodedFps=decoded*1000/(now-decodedMark); }
+    if(now-decodedMark>5000){ decoded=0; decodedMark=0; }
+    var s=lastStat||{};
+    var txtFps='';
+    if(mode==='mjpeg') txtFps=(mj.fps?mj.fps.toFixed(1)+' fps · ':'')+'MJPEG'+(mj.connected?'':' · 재연결 중');
+    else if(mode==='mse') txtFps=(s.fps?s.fps.toFixed(1)+' fps':'')+' · MSE';
+    else txtFps=(decodedFps?decodedFps.toFixed(1)+' fps':(s.fps?s.fps.toFixed(1)+' fps':''));
+    fpsEl.textContent=txtFps+(s.byte_rate?(' · '+Math.round(s.byte_rate*8/1e6*10)/10+'M'):'');
+    latEl.textContent=(useFallback||mode==='mse')?'':('지연 +'+Math.round(latMs)+'ms');
+    if(mode==='mse' && mse.initDone) syncLiveEdge();
+    setTimeout(stats,1000);
+  }
+
+  // ---------------- boot
+  function boot(){
+    fit();
+    if(mode==='mjpeg') startFallback('');
+    connect(); poll(); stats(); drawLoop();
+    setInterval(poll, 4000);
+    setInterval(mjpegWatchdog, 1500);
+    if(window.ResizeObserver){ new ResizeObserver(fit).observe(stage); }
+    window.addEventListener('resize', fit);
+    window.addEventListener('orientationchange', function(){ setTimeout(fit,250); });
+    if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); }
+    frame.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    document.addEventListener('visibilitychange', function(){
+      if(document.hidden){ wantConnect=true; if(mode==='mjpeg') mjpegStop(); }
+      else {
+        if(!ws || ws.readyState>1){ retry=0; scheduleRetry(); }
+        if(mode==='mjpeg' && useFallback) mjpegConnect();
+      }
+    });
+    window.addEventListener('pageshow', function(e){
+      if(e.persisted || Date.now()-mj.lastAt>2500){ if(mode==='mjpeg' && useFallback) mjpegConnect(); }
+      if(!ws || ws.readyState>1){ scheduleRetry(); }
+    });
+    window.addEventListener('online', function(){
+      if(mode==='mjpeg' && useFallback && !isHidden()) mjpegConnect();
+    });
+    window.addEventListener('focus', function(){
+      if(mode==='mjpeg' && useFallback && !isHidden() && Date.now()-mj.lastAt>2500) mjpegConnect();
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+</body>
+</html>
+
